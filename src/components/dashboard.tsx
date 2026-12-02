@@ -83,7 +83,7 @@ export function Dashboard({ appUrl, fonts }: { appUrl: string | null; fonts: str
     await new Promise<void>(done => {
       const t = setTimeout(done, 5000);
       outWait.current = () => { clearTimeout(t); done(); };
-      if (frame.current) frame.current.src = `${appUrl}/#ol_signout=1`;
+      next.current = `${appUrl}/#ol_signout=1`; setRound(n => n + 1);   // a fresh frame: the app reads the fragment only when it starts
     });
     outWait.current = null;
     setMode("signin"); setSigningOut(false);
@@ -119,7 +119,7 @@ export function Dashboard({ appUrl, fonts }: { appUrl: string | null; fonts: str
           <main className="relative min-h-0 flex-1 px-3 pb-3">
             <div className="relative size-full overflow-hidden rounded-2xl border border-(--line) bg-white shadow-[0_24px_48px_-32px_oklch(0.19_0.045_156/0.55)]">
               {!loaded && <p className="absolute inset-0 grid place-items-center text-(--soft)" role="status">Opening your dashboard…</p>}
-              <iframe ref={frame} key={round} title="OneLocal Partner dashboard" onLoad={() => setLoaded(true)}
+              <iframe ref={frame} key={round} title="OneLocal Partner dashboard" onLoad={e => { if (e.currentTarget.getAttribute("src")) setLoaded(true); }}
                 allow="camera; microphone; geolocation; clipboard-read; clipboard-write" className="relative size-full border-0" />
             </div>
           </main>

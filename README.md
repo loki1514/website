@@ -6,7 +6,8 @@ Next.js 15, React 19, Tailwind 4. Run it with `npm run dev` (port 3100).
 ## Sign-in and the dashboard
 
 - `/ol-api/partner-sign-in` checks a code or password with Supabase Auth, server to server, and sets the website's session cookie
-  `ol_partner` (the refresh token, `HttpOnly`, 30 days). No token is ever returned to page script.
+  `ol_partner` (the refresh token, `HttpOnly`, 30 days). No token is returned to page script, except once for a login with no email (the
+  app's session cannot be made separately for it, so the cookie only marks "the app holds the login").
 - `/ol-api/partner-session` renews that session and gives the framed Partner app its own session (`handoff`), or ends it (`signout`).
 - `/dashboard` frames the Partner app (`PARTNER_APP_URL`) and passes it the session once in the address fragment. The app reports
   `signed_in` / `signed_out` by `postMessage`. Finishing `/join` signs the new partner in when this request made the login or it

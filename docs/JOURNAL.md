@@ -13,8 +13,8 @@
 - **Hardening:** try-limits fail closed (503) for sign-in codes and passwords, sign-up saves and number checks; an SMS goes out only for
   a number with a saved draft; security headers in `next.config.ts`; link addresses no longer come from the request; the unconfirmed-email
   answer is the same as a wrong password; the old `supabase/remote_*.sql` stopgap scripts are deleted.
-- **Still open:** the app side of the same contract (ticket `app-auth`); logins with no email cannot be handed to the app (the hand-over
-  needs the login's email); decisions W1, W2 (see the audit).
+- **Still open:** the app side of the same contract (ticket `app-auth`); a login with no email gets its one session passed to the app at sign-in and a marker
+  cookie; on later visits the app uses its own saved login; decisions W1, W2 (see the audit).
 
 ## 2026-10-14 — OneLocal Partner Website: partner sign-up broken, confirmation link off-brand
 
