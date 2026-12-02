@@ -1,5 +1,20 @@
 # OneLocal Partner Website — Development Journal
 
+## 2026-12-02 — Two account-takeover paths closed (owner decisions 1, 2, 3)
+
+**A partner's email is confirmed only by its own link, and an SMS code signs in only the login that holds that number.**
+
+- **Why:** registration created the login with its email already confirmed, and the website minted sessions by email, so anyone could
+  register someone else's email; and a code to a shop's business mobile (never proven to be the owner's) signed in as the shop's owner.
+- **What changed:** logins are made with the email unconfirmed and Supabase's confirmation email is sent (link to `/auth/confirm`);
+  `sessionFor` mints only for a confirmed email; other logins hand their own session to the app once (marker cookie). The owner swap in
+  `partner-sign-in` is gone, and a code is sent only to an existing login. `partner-sign-in` never returns a token. `partner-phone`
+  verify sets the cookie, the submit keeps it only for the application's own login. The draft step answers the same for every number;
+  the "already has an application" message comes after the SMS code. The submit no longer says whether the email had a login, and no
+  longer moves the proven number onto an existing email login.
+- **Still open:** the store (Pending) is now made only once the email is confirmed, and nothing in the database makes it at that moment;
+  the draft step's neutral answer still tells apart a clash on a separate business number (needs SQL).
+
 ## 2026-12-02 — One sign-in for the website and the framed app (audit W3-W9, W14-W19, W21)
 
 **The website now keeps its own session in a cookie, so the Partner app inside `/dashboard` opens signed in on every visit.**

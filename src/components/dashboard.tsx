@@ -34,10 +34,10 @@ export function Dashboard({ appUrl, fonts }: { appUrl: string | null; fonts: str
   const asked = useRef(false);
   const outWait = useRef<(() => void) | null>(null);
 
-  // Asks the server for the app's own session; no cookie, or one that no longer works, means the sign-in form.
-  // [given] is the session a sign-in answered for a login with no email; no session at all means the app uses its own saved login.
-  const open = async (given?: string) => {
-    const r = given ? { signedIn: true, login: null, session: given } : appUrl ? await call("handoff") : null;
+  // Asks the server for the app's own session (also right after a sign-in); no cookie, or one that no longer works, means the sign-in form.
+  // No session at all means the app uses its own saved login.
+  const open = async () => {
+    const r = appUrl ? await call("handoff") : null;
     if (!r?.signedIn || !appUrl) { setMode("signin"); return; }
     setWho(r.login ?? ""); setLoaded(false);
     next.current = r.session ? `${appUrl}/#ol_session=${encodeURIComponent(r.session)}` : appUrl;
@@ -140,7 +140,7 @@ export function Dashboard({ appUrl, fonts }: { appUrl: string | null; fonts: str
                 ))}
               </dl>
             </div>
-            {appUrl ? <SignIn onSignedIn={session => void open(session)} /> : (
+            {appUrl ? <SignIn onSignedIn={() => void open()} /> : (
               <div className="ol-card p-7">
                 <p className="ol-display text-2xl">The dashboard isn&apos;t connected yet.</p>
                 <p className="mt-3 text-(--soft)">Your application is safe. Our Latur team will call you, and you can use the OneLocal Partner app on your phone meanwhile.</p>
@@ -167,11 +167,11 @@ const EMAIL_CODES_ON = true;
 
 async function ask(body: Record<string, string>) {
   const r = await fetch(`${API}/partner-sign-in`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
-  const j = r ? ((await r.json().catch(() => ({}))) as { signedIn?: boolean; session?: string; sent?: boolean; detail?: string }) : {};
+  const j = r ? ((await r.json().catch(() => ({}))) as { signedIn?: boolean; sent?: boolean; detail?: string }) : {};
   return { ok: !!r?.ok, ...j, detail: j.detail ?? (r ? "Something went wrong. Please try again." : "We couldn't reach OneLocal. Check your connection and try again.") };
 }
 
-function SignIn({ onSignedIn }: { onSignedIn: (session?: string) => void }) {
+function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   const [way, setWay] = useState<Way>("code");
   const [channel, setChannel] = useState<Channel>("phone");
   const [phone, setPhone] = useState("");
@@ -220,7 +220,7 @@ function SignIn({ onSignedIn }: { onSignedIn: (session?: string) => void }) {
     setBusy(true); setError(null);
     const r = await ask({ action: "verify", login: sentTo, code: value });
     setBusy(false);
-    if (r.ok && r.signedIn) { onSignedIn(r.session); return; }
+    if (r.ok && r.signedIn) { onSignedIn(); return; }
     setError(r.detail);
   };
   const withPassword = async () => {
@@ -229,7 +229,7 @@ function SignIn({ onSignedIn }: { onSignedIn: (session?: string) => void }) {
     setBusy(true); setError(null);
     const r = await ask({ login: login.trim(), password });
     setBusy(false);
-    if (r.ok && r.signedIn) { setPassword(""); onSignedIn(r.session); return; }
+    if (r.ok && r.signedIn) { setPassword(""); onSignedIn(); return; }
     setError(r.detail);
   };
   const forgot = async () => {

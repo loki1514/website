@@ -1,7 +1,9 @@
 // The website's session, for the dashboard (see _session.ts).
-//   {action: "handoff"} → renews the cookie session and answers a separate, app-only session for the framed Partner app:
-//                         {signedIn: true, login: <masked mobile or email>, session}. A login with no email (cookie "app"): {signedIn: true, login: null, session: null}. No cookie, or it no longer works: the cookie is
-//                         cleared and the answer is {signedIn: false}.
+//   {action: "handoff"} → renews the cookie session and answers a session for the framed Partner app: {signedIn: true, login: <masked mobile
+//                         or email>, session}. A login with a confirmed email gets a separate, app-only session. Any other login (no email, or
+//                         one not confirmed yet) gets this same session, once, and the cookie keeps only the marker "app"; later loads answer
+//                         {signedIn: true, login: null, session: null} and the app keeps its own login. No cookie, or it no longer works: the
+//                         cookie is cleared and the answer is {signedIn: false}.
 //   {action: "signout"} → ends the cookie session at Supabase, clears the cookie: {ok: true}.
 import { refreshSession, sameOrigin, sessionCookie, sessionFor, setSessionCookie } from "../_session";
 
@@ -17,7 +19,7 @@ export async function POST(request: Request) {
   const p = (await request.json().catch(() => ({}))) as { action?: unknown };
   if (p.action !== "handoff" && p.action !== "signout") return say("Please check your details and try again.");
   const token = sessionCookie(request);
-  // marker cookie of a login with no email (partner-sign-in): the app keeps its own login, nothing to renew
+  // marker cookie (below): the app keeps its own login, nothing to renew
   if (token === "app") {
     return Response.json(p.action === "signout" ? { ok: true } : { signedIn: true, login: null, session: null },
       { headers: { "cache-control": "no-store", "set-cookie": setSessionCookie(request, p.action === "signout" ? null : "app") } });
@@ -31,6 +33,8 @@ export async function POST(request: Request) {
     return reply({ ok: true }, null);
   }
   if (!s) return reply({ signedIn: false }, null);
+  // a second session is minted by email, so only for a confirmed one; any other login hands the app this session and keeps the marker
+  if (!s.user.confirmed) return reply({ signedIn: true, login: mask(s.user), session: s.refresh }, "app");
   const session = await sessionFor(s.user.id);
   return reply(session ? { signedIn: true, login: mask(s.user), session } : { signedIn: false }, s.refresh);
 }

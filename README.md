@@ -6,12 +6,17 @@ Next.js 15, React 19, Tailwind 4. Run it with `npm run dev` (port 3100).
 ## Sign-in and the dashboard
 
 - `/ol-api/partner-sign-in` checks a code or password with Supabase Auth, server to server, and sets the website's session cookie
-  `ol_partner` (the refresh token, `HttpOnly`, 30 days). No token is returned to page script, except once for a login with no email (the
-  app's session cannot be made separately for it, so the cookie only marks "the app holds the login").
-- `/ol-api/partner-session` renews that session and gives the framed Partner app its own session (`handoff`), or ends it (`signout`).
+  `ol_partner` (the refresh token of the login that passed the check, `HttpOnly`, 30 days). No token is ever returned to page script.
+  A code to a mobile number signs in only the login that holds that number, never a business's owner.
+- `/ol-api/partner-session` renews that session and gives the framed Partner app a session (`handoff`), or ends it (`signout`). A login
+  with a confirmed email gets a separate app session; any other login (no email, or not confirmed yet) hands the app this same session
+  once, and the cookie keeps only the marker `app` (the app holds the login from then on).
 - `/dashboard` frames the Partner app (`PARTNER_APP_URL`) and passes it the session once in the address fragment. The app reports
-  `signed_in` / `signed_out` by `postMessage`. Finishing `/join` signs the new partner in when this request made the login or it
-  is the login that holds the SMS-proven number.
+  `signed_in` / `signed_out` by `postMessage`. Right after a sign-in it asks `handoff`, like any load.
+- `/join`: proving the mobile number with the SMS code (`partner-phone`) signs the browser in as that number's login; the final submit
+  keeps it only when that login owns the application, else clears it. The email gets a confirmation link (Supabase's own email, to
+  `/auth/confirm`): email sign-in works after it, mobile sign-in at once. Before the code, the form never says whether a number already
+  has an application; after it, `partner-phone` says so.
 - Every POST under `/ol-api` refuses a foreign `Origin`.
 
 ## Settings (server environment)

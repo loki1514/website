@@ -7,7 +7,7 @@
 //   {action: "reset", login}           → Supabase emails the link to set a new password (email logins only; it opens /auth/reset on the POS server)
 // A check that passes sets the website's session cookie (ol_partner, see ../_session.ts) and answers {signedIn: true}: no token reaches
 // page script. The dashboard then asks partner-session for the app's own session. Nothing is logged: not the password, the code or a token.
-import { sameOrigin, sessionFor, setSessionCookie } from "../_session";
+import { sameOrigin, setSessionCookie } from "../_session";
 
 const SUPABASE_URL = process.env.SUPABASE_URL?.replace(/\/$/, "");
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY;
@@ -54,28 +54,9 @@ async function allowed(kind: "send" | "verify" | "password", ip: string, login: 
   }
 }
 
-// 0743: the owner login of the business whose registered number this is (Master's contact number), if any.
-async function businessOwner(phone: string): Promise<string | null> {
-  if (!SERVICE_KEY) return null;
-  try {
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/ol_partner_phone_signin_owner`, {
-      method: "POST",
-      headers: { "content-type": "application/json", apikey: SERVICE_KEY, authorization: `Bearer ${SERVICE_KEY}` },
-      body: JSON.stringify({ p_phone: phone.replace(/^\+91/, "") }),
-      cache: "no-store",
-    });
-    return r.ok ? ((await r.json().catch(() => null)) as string | null) : null;
-  } catch {
-    return null;
-  }
-}
-
-// A login with no email cannot be given a second session for the app, so for it this one session goes to the page once (the only case where
-// a token is in a JSON body) and the cookie holds only the marker "app".
-const signedIn = (request: Request, token: string, user?: { email?: string }) => {
-  const bare = !!user && !user.email;
-  return Response.json(bare ? { signedIn: true, session: token } : { signedIn: true }, { headers: { "cache-control": "no-store", "set-cookie": setSessionCookie(request, bare ? "app" : token) } });
-};
+// The session of the login that passed the check goes into the cookie, never into the answer.
+const signedIn = (request: Request, token: string) =>
+  Response.json({ signedIn: true }, { headers: { "cache-control": "no-store", "set-cookie": setSessionCookie(request, token) } });
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return say("Not allowed.", 403);
@@ -107,9 +88,7 @@ export async function POST(request: Request) {
     }
 
     if (p.action === "send") {
-      // a business's registered number with no login of its own still gets the code (0743): a number-only login holds it
-      const owner = byPhone ? await businessOwner(key) : null;
-      const { r, code, msg } = await auth("otp", { ...who, create_user: !!owner, ...(owner ? { data: { signup_source: "partner_sign_in" } } : {}) }, forwarded);
+      const { r, code, msg } = await auth("otp", { ...who, create_user: false }, forwarded);
       // The same answer whether or not the login exists, so this cannot be used to find out who has an account.
       if (r.ok || code === "otp_disabled" || msg.includes("signups not allowed") || msg.includes("user not found")) return Response.json({ sent: true });
       if (r.status === 429 || code.includes("rate_limit") || msg.includes("seconds")) return say("Please wait a minute before asking for another code.", 429);
@@ -121,16 +100,8 @@ export async function POST(request: Request) {
       const code = typeof p.code === "string" ? p.code.replace(/\D/g, "") : "";
       if (!/^\d{6}$/.test(code)) return say("Type the 6-digit code.");
       const { r, j, code: err, msg } = await auth("verify", { ...who, token: code, type: byPhone ? "sms" : "email" }, forwarded);
-      if (r.ok && j.refresh_token) {
-        // the code proved who holds the business's registered number: sign in as that business's owner (0743)
-        const owner = byPhone ? await businessOwner(key) : null;
-        const verifiedUser = (j as { user?: { id?: string } }).user?.id;
-        if (owner && owner !== verifiedUser) {
-          const s2 = await sessionFor(owner);
-          if (s2) return signedIn(request, s2);
-        }
-        return signedIn(request, j.refresh_token, (j as { user?: { email?: string } }).user);
-      }
+      // only the login that passed the code: a business's registered number never signs in as its owner (it is not proven to be theirs)
+      if (r.ok && j.refresh_token) return signedIn(request, j.refresh_token);
       if (r.status === 429 || err.includes("rate_limit")) return say("Too many tries. Wait a few minutes and ask for a new code.", 429);
       if (err === "otp_expired" || msg.includes("expired") || msg.includes("invalid")) return say("That code is not right, or it has expired. Check it, or ask for a new one.");
       return say("We couldn't sign you in just now. Please try again.", 502);
@@ -139,7 +110,7 @@ export async function POST(request: Request) {
     const password = typeof p.password === "string" ? p.password : "";
     if (!password || password.length > 72) return say("Type your password.");
     const { r, j, code } = await auth("token?grant_type=password", { ...who, password }, forwarded);
-    if (r.ok && j.refresh_token) return signedIn(request, j.refresh_token, (j as { user?: { email?: string } }).user);
+    if (r.ok && j.refresh_token) return signedIn(request, j.refresh_token);
     if (r.status === 429 || code === "over_request_rate_limit") return say("Too many tries. Wait a few minutes and try again.", 429);
     // the same answer for an unknown login, a wrong password and an email not confirmed yet, so this cannot be used to find out who has an account
     if (r.status === 400) return say("That email or mobile number and password do not match, or the email is not confirmed yet.");

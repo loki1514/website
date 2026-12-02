@@ -28,7 +28,7 @@ export function setSessionCookie(request: Request, token: string | null): string
 }
 
 // Spends the refresh token. Supabase rotates it: the new one is what the cookie must hold from now on.
-export async function refreshSession(token: string): Promise<{ refresh: string; access: string; user: { id: string; email?: string; phone?: string } } | null> {
+export async function refreshSession(token: string): Promise<{ refresh: string; access: string; user: { id: string; email?: string; phone?: string; confirmed: boolean } } | null> {
   if (!SUPABASE_URL || !SUPABASE_KEY) return null;
   try {
     const r = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
@@ -37,20 +37,23 @@ export async function refreshSession(token: string): Promise<{ refresh: string; 
       body: JSON.stringify({ refresh_token: token }),
       cache: "no-store",
     });
-    const j = r.ok ? ((await r.json().catch(() => ({}))) as { refresh_token?: string; access_token?: string; user?: { id?: string; email?: string; phone?: string } }) : {};
-    return j.refresh_token && j.access_token && j.user?.id ? { refresh: j.refresh_token, access: j.access_token, user: { id: j.user.id, email: j.user.email, phone: j.user.phone } } : null;
+    const j = r.ok ? ((await r.json().catch(() => ({}))) as { refresh_token?: string; access_token?: string; user?: { id?: string; email?: string; phone?: string; email_confirmed_at?: string | null } }) : {};
+    return j.refresh_token && j.access_token && j.user?.id
+      ? { refresh: j.refresh_token, access: j.access_token, user: { id: j.user.id, email: j.user.email, phone: j.user.phone, confirmed: !!j.user.email && !!j.user.email_confirmed_at } } : null;
   } catch {
     return null;
   }
 }
 
 // A session for [userId], made on the server (Auth admin: a one-time sign-in link, spent at once; no email goes out).
+// Only for a CONFIRMED email: the link signs in as whoever owns the email and would confirm an unproven one as a side effect.
 export async function sessionFor(userId: string): Promise<string | null> {
   if (!SUPABASE_URL || !SUPABASE_KEY || !SERVICE_KEY) return null;
   const admin = { "content-type": "application/json", apikey: SERVICE_KEY, authorization: `Bearer ${SERVICE_KEY}` };
   try {
     const u = await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(userId)}`, { headers: admin, cache: "no-store" });
-    const email = u.ok ? ((await u.json().catch(() => ({}))) as { email?: string }).email : undefined;
+    const user = u.ok ? ((await u.json().catch(() => ({}))) as { email?: string; email_confirmed_at?: string | null }) : {};
+    const email = user.email_confirmed_at ? user.email : undefined;
     if (!email) return null;
     const g = await fetch(`${SUPABASE_URL}/auth/v1/admin/generate_link`, { method: "POST", headers: admin, body: JSON.stringify({ type: "magiclink", email }), cache: "no-store" });
     const link = g.ok ? ((await g.json().catch(() => ({}))) as { hashed_token?: string; properties?: { hashed_token?: string } }) : {};
