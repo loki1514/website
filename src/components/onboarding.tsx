@@ -84,7 +84,7 @@ export function Onboarding({ fonts }: { fonts: string }) {
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");          // the SMS code being typed (never saved)
   const [codeSentTo, setCodeSentTo] = useState(""); // the number the last code went to
-  const [done, setDone] = useState<{ reference: string | null; existing: boolean; login?: string; appCode?: boolean; blocked?: string; signedIn?: boolean } | null>(null);
+  const [done, setDone] = useState<{ reference: string | null; existing: boolean; login?: string; appCode?: boolean; blocked?: string; signedIn?: boolean; byEmail?: boolean } | null>(null);
   const key = useRef("");
 
   const flow = screensFor(f.partner_type);
@@ -190,7 +190,7 @@ export function Onboarding({ fonts }: { fonts: string }) {
     const r = await fetch(`${API}/partner-applications`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...fields, owner_phone: digits10(f.phone), phone: business_phone.trim() ? digits10(business_phone) : digits10(f.phone), address, gstin: f.gstin.toUpperCase(), ...(notes ? { notes } : {}), stage, submit_key: key.current, ...(stage === "submit" ? { password: pw.password } : {}) }) }).catch(() => null);
     const body = r ? await r.json().catch(() => ({})) : {};
     if (!r || !r.ok) throw new Error(body?.detail ?? "We couldn't reach OneLocal. Check your connection and try again.");
-    return body as { reference: string | null; existing: boolean; status: string; login?: string; app_code?: boolean; blocked?: string; signed_in?: boolean };
+    return body as { reference: string | null; existing: boolean; status: string; login?: string; app_code?: boolean; blocked?: string; signed_in?: boolean; by_email?: boolean };
   };
 
   // 0740: the SMS code that proves the number (the website's server talks to Supabase)
@@ -211,7 +211,7 @@ export function Onboarding({ fonts }: { fonts: string }) {
     if (e) { setError(e); say(screen === "password" && passwordOk(pw.password) && pw.password !== pw.confirm ? "passwordMismatch" : "error", "confused"); return; }
     if (screen === "review") {
       setBusy(true); say("submitting", "thinking");
-      try { const r = await post("submit"); say("success", "celebrate"); react("celebrate", 7000); setPw({ password: "", confirm: "" }); setDone({ reference: r.reference, existing: r.existing, login: r.login, appCode: r.app_code, blocked: r.blocked, signedIn: r.signed_in }); try { localStorage.removeItem(STORAGE); } catch { /* ignore */ } }
+      try { const r = await post("submit"); say("success", "celebrate"); react("celebrate", 7000); setPw({ password: "", confirm: "" }); setDone({ reference: r.reference, existing: r.existing, login: r.login, appCode: r.app_code, blocked: r.blocked, signedIn: r.signed_in, byEmail: r.by_email }); try { localStorage.removeItem(STORAGE); } catch { /* ignore */ } }
       catch (err) { setError((err as Error).message); say("error", "sad"); }
       finally { setBusy(false); }
       return;
@@ -304,7 +304,7 @@ export function Onboarding({ fonts }: { fonts: string }) {
 
         <main className="ol-form-main mx-auto grid w-full max-w-6xl flex-1 gap-x-12 px-5 pt-14 pb-10 md:px-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:px-10 lg:pt-10">
           <div className="min-w-0">
-            {done ? <Done reference={done.reference} existing={done.existing} business={f.business_name} email={f.email} login={done.login} appCode={done.appCode} blocked={done.blocked} signedIn={done.signedIn} /> : (
+            {done ? <Done reference={done.reference} existing={done.existing} business={f.business_name} email={f.email} login={done.login} appCode={done.appCode} blocked={done.blocked} signedIn={done.signedIn} byEmail={done.byEmail} /> : (
               <form noValidate onSubmit={e => { e.preventDefault(); void next(); }} className="max-w-xl">
                 <AnimatePresence mode="wait" custom={dir} initial={false}>
                   <motion.section key={screen} custom={dir} variants={variants} initial="enter" animate="center" exit="exit">
@@ -694,9 +694,10 @@ const BLOCKED: Record<string, string> = {
   store_not_created: "We could not set up your store just now. Our team will set it up when they call you.",
 };
 
-function Done({ reference, existing, business, email, login, appCode, blocked, signedIn }: { reference: string | null; existing: boolean; business: string; email: string; login?: string; appCode?: boolean; blocked?: string; signedIn?: boolean }) {
+function Done({ reference, existing, business, email, login, appCode, blocked, signedIn, byEmail }: { reference: string | null; existing: boolean; business: string; email: string; login?: string; appCode?: boolean; blocked?: string; signedIn?: boolean; byEmail?: boolean }) {
   const emailLine = <>Email sign-in works once you confirm your email from the link we sent to <b className="break-all">{email}</b>.</>;
   const loginLine = signedIn ? <>You are signed in already, so your dashboard opens straight away. {emailLine}</>
+    : byEmail && login === "created" ? <>Sign in with <b className="break-all">{email}</b>. If this email is new to OneLocal, confirm it first from the link we sent and use the password you just set. If it already has a OneLocal account, use that account&apos;s password, or Forgot password.</>
     : appCode || login === "created" ? <>Sign in with your mobile number and the password you just set. {emailLine}</>
     : login === "confirm_email" ? <>First confirm your email: we sent a link to <b className="break-all">{email}</b>.</>
     : login === "failed" ? <>We could not set up your login just now. Our team will help you with it on the call.</>

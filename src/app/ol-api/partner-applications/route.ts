@@ -72,7 +72,7 @@ async function createLogin(email: string, password: string, meta: Record<string,
 }
 
 // Links the login that was just created to the application and makes the partner's store (Pending until approved). The database only
-// accepts a login created in the last hour with the application's own email, so an email that already had an account is never linked.
+// accepts a login with the application's own email that was created in the last hour or passed the SMS code on the owner number (0881).
 // Returns true when the application now has a login the app can sign in with the code for. Never throws: the sign-up has already worked.
 type Attached = { linked: boolean; reason?: string };
 async function attachLogin(reference: string, userId: string): Promise<Attached> {
@@ -218,7 +218,7 @@ export async function POST(request: Request) {
         const formProblem = parsed.code === "P0400";
         return Response.json({ detail: formProblem && parsed.message ? parsed.message : "Please check the form and try again." }, { status: formProblem || r.status < 500 ? 400 : 502 });
       }
-      const receipt = JSON.parse(text) as { reference: string | null; status: string; existing: boolean; login?: Login; app_code?: boolean; blocked?: string; signed_in?: boolean };
+      const receipt = JSON.parse(text) as { reference: string | null; status: string; existing: boolean; login?: Login; app_code?: boolean; blocked?: string; signed_in?: boolean; by_email?: boolean };
       // Another application already holds this number, so the draft was not saved. Said only after the SMS code (partner-phone verify):
       // before it, the answer is the same for every number.
       if (!submit && receipt.existing && !receipt.reference) return Response.json({ reference: null, status: "draft", existing: false }, { status: 201 });
@@ -233,6 +233,9 @@ export async function POST(request: Request) {
         if (made.state === "created" && SERVICE_KEY) await sendConfirmation(email);
         // the same answer whether or not the email already had a login, so this cannot be used to find out who has an account
         receipt.login = made.state === "exists" ? "created" : made.state;
+        // the login is not the one holding the proven number (its email was taken, or that login has another email): mobile sign-in
+        // would open a login with no store, so the last step points at the email instead
+        if (!onPhone) receipt.by_email = true;
         // The reference is also the app code, but only when the login really belongs to this application.
         const attached = !receipt.reference ? null
           : made.state === "created" && made.id ? await attachLogin(receipt.reference, made.id)

@@ -81,8 +81,9 @@ export async function POST(request: Request) {
 
   try {
     if (kind === "send") {
-      // no draft for it here: the number still gets its code when another application holds it, so the answer does not tell
-      if (!(await hasDraft(key, phone)) && !(await otherApplication(phone))) return say("Please go back one step, tap Next again, and confirm the number once more.");
+      // No draft for it here: the number still gets its code when another application holds it. Otherwise nothing is sent and the
+      // answer is the same, so a direct call cannot tell which numbers have an application (the form always saves a draft first).
+      if (!(await hasDraft(key, phone)) && !(await otherApplication(phone))) return Response.json({ sent: true });
       const r = await auth("otp", { phone: `+91${phone}`, create_user: true, data: { signup_source: "partner_website" } });
       if (r.ok) return Response.json({ sent: true });
       const j = (await r.json().catch(() => ({}))) as { error_code?: string; msg?: string };

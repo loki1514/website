@@ -12,8 +12,11 @@
   verify sets the cookie, the submit keeps it only for the application's own login. The draft step answers the same for every number;
   the "already has an application" message comes after the SMS code. The submit no longer says whether the email had a login, and no
   longer moves the proven number onto an existing email login.
-- **Still open:** the store (Pending) is now made only once the email is confirmed, and nothing in the database makes it at that moment;
-  the draft step's neutral answer still tells apart a clash on a separate business number (needs SQL).
+- **Needs database 0881 live first:** it lets the login that passed the SMS code on the owner number get its store (Pending) without a
+  confirmed email, also when that login is older than one hour.
+- **Still open:** a sign-up whose login is not the one holding the proven number (the email was taken, or that login has another email)
+  gets no store until the team sets it up, and the last step points that person at the email sign-in; the draft step still shows the
+  database's own "already registered" text for a number or email that an existing business holds, before any SMS code (needs SQL).
 
 ## 2026-12-02 — One sign-in for the website and the framed app (audit W3-W9, W14-W19, W21)
 
