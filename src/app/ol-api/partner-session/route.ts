@@ -1,6 +1,6 @@
 // The website's session, for the dashboard (see _session.ts).
 //   {action: "handoff"} → renews the cookie session and answers a separate, app-only session for the framed Partner app:
-//                         {signedIn: true, login: <masked mobile or email>, session}. No cookie, or it no longer works: the cookie is
+//                         {signedIn: true, login: <masked mobile or email>, session}. A login with no email (cookie "app"): {signedIn: true, login: null, session: null}. No cookie, or it no longer works: the cookie is
 //                         cleared and the answer is {signedIn: false}.
 //   {action: "signout"} → ends the cookie session at Supabase, clears the cookie: {ok: true}.
 import { refreshSession, sameOrigin, sessionCookie, sessionFor, setSessionCookie } from "../_session";
@@ -17,6 +17,11 @@ export async function POST(request: Request) {
   const p = (await request.json().catch(() => ({}))) as { action?: unknown };
   if (p.action !== "handoff" && p.action !== "signout") return say("Please check your details and try again.");
   const token = sessionCookie(request);
+  // marker cookie of a login with no email (partner-sign-in): the app keeps its own login, nothing to renew
+  if (token === "app") {
+    return Response.json(p.action === "signout" ? { ok: true } : { signedIn: true, login: null, session: null },
+      { headers: { "cache-control": "no-store", "set-cookie": setSessionCookie(request, p.action === "signout" ? null : "app") } });
+  }
   const s = token ? await refreshSession(token) : null;
   const reply = (body: object, cookie: string | null) => Response.json(body, { headers: { "cache-control": "no-store", "set-cookie": setSessionCookie(request, cookie) } });
 

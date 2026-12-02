@@ -70,7 +70,12 @@ async function businessOwner(phone: string): Promise<string | null> {
   }
 }
 
-const signedIn = (request: Request, token: string) => Response.json({ signedIn: true }, { headers: { "cache-control": "no-store", "set-cookie": setSessionCookie(request, token) } });
+// A login with no email cannot be given a second session for the app, so for it this one session goes to the page once (the only case where
+// a token is in a JSON body) and the cookie holds only the marker "app".
+const signedIn = (request: Request, token: string, user?: { email?: string }) => {
+  const bare = !!user && !user.email;
+  return Response.json(bare ? { signedIn: true, session: token } : { signedIn: true }, { headers: { "cache-control": "no-store", "set-cookie": setSessionCookie(request, bare ? "app" : token) } });
+};
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return say("Not allowed.", 403);
@@ -124,7 +129,7 @@ export async function POST(request: Request) {
           const s2 = await sessionFor(owner);
           if (s2) return signedIn(request, s2);
         }
-        return signedIn(request, j.refresh_token);
+        return signedIn(request, j.refresh_token, (j as { user?: { email?: string } }).user);
       }
       if (r.status === 429 || err.includes("rate_limit")) return say("Too many tries. Wait a few minutes and ask for a new code.", 429);
       if (err === "otp_expired" || msg.includes("expired") || msg.includes("invalid")) return say("That code is not right, or it has expired. Check it, or ask for a new one.");
@@ -134,7 +139,7 @@ export async function POST(request: Request) {
     const password = typeof p.password === "string" ? p.password : "";
     if (!password || password.length > 72) return say("Type your password.");
     const { r, j, code } = await auth("token?grant_type=password", { ...who, password }, forwarded);
-    if (r.ok && j.refresh_token) return signedIn(request, j.refresh_token);
+    if (r.ok && j.refresh_token) return signedIn(request, j.refresh_token, (j as { user?: { email?: string } }).user);
     if (r.status === 429 || code === "over_request_rate_limit") return say("Too many tries. Wait a few minutes and try again.", 429);
     // the same answer for an unknown login, a wrong password and an email not confirmed yet, so this cannot be used to find out who has an account
     if (r.status === 400) return say("That email or mobile number and password do not match, or the email is not confirmed yet.");
