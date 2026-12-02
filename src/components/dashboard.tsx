@@ -1,46 +1,91 @@
 "use client";
 
 // The partner dashboard (partner.onelocal.co/dashboard). Two states:
-//  1. Sign in: the partner types the email or mobile number and the password from their application. This website's server checks
-//     them (ol-api/partner-sign-in) and hands the session to the Partner app once.
+//  1. Sign in: the partner types the email or mobile number and the password (or a code). This website's server checks them
+//     (ol-api/partner-sign-in) and keeps the website's own session in a cookie that page script cannot read (ol_partner).
 //  2. The dashboard: the Partner app (the same app as on the phone, running on the web) fills the whole window under a slim bar.
-//     The app keeps its own session after that, so coming back later opens straight into it.
-// Signing out here also signs the app out (#ol_signout=1). This browser only remembers *that* someone signed in here (and which
-// email, for the bar), never a password or a token.
+//     On every load the server (ol-api/partner-session) gives the app its own fresh session, passed once in the frame's address
+//     fragment. The app answers with a message when it is signed in or out; signed out brings the sign-in form back.
+// Nothing about the session is kept in this browser's storage.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Eye, EyeOff, LogOut, RotateCw } from "lucide-react";
 import { ContourField } from "@/components/landing/contour-field";
 import { API } from "@/lib/partners";
 
-const SIGNED_IN = "onelocal.partner-dashboard.v1";
-
 type Mode = "checking" | "signin" | "app";
+
+// The flag older versions of this page left in the browser.
+const OLD_FLAG = "onelocal.partner-dashboard.v1";
+
+const call = async (action: "handoff" | "signout") => {
+  const r = await fetch(`${API}/partner-session`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) }).catch(() => null);
+  return r?.ok ? ((await r.json().catch(() => null)) as { signedIn?: boolean; login?: string; session?: string } | null) : null;
+};
 
 export function Dashboard({ appUrl, fonts }: { appUrl: string | null; fonts: string }) {
   const [mode, setMode] = useState<Mode>("checking");
   const [who, setWho] = useState("");
-  const [src, setSrc] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const next = useRef<string | null>(null);        // the address the frame loads next; never in state, so the token is not in React
+  const asked = useRef(false);
+  const outWait = useRef<(() => void) | null>(null);
+
+  // Asks the server for the app's own session; no cookie, or one that no longer works, means the sign-in form.
+  const open = async () => {
+    const r = appUrl ? await call("handoff") : null;
+    if (!r?.signedIn || !r.session || !appUrl) { setMode("signin"); return; }
+    setWho(r.login ?? ""); setLoaded(false);
+    next.current = `${appUrl}/#ol_session=${encodeURIComponent(r.session)}`;
+    setRound(n => n + 1); setMode("app");
+  };
 
   useEffect(() => {
-    let saved: { login?: string } | null = null;
-    try { saved = JSON.parse(localStorage.getItem(SIGNED_IN) ?? "null"); } catch { /* storage blocked */ }
-    if (saved?.login && appUrl) { setWho(saved.login); setSrc(appUrl); setMode("app"); } else setMode("signin");
+    try { localStorage.removeItem(OLD_FLAG); } catch { /* storage blocked */ }
+    if (asked.current) return;
+    asked.current = true;
+    void open();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The frame's address is set here, from the ref, once the frame is on the page.
+  useEffect(() => {
+    if (mode === "app" && frame.current && next.current) { frame.current.src = next.current; next.current = null; }
+  }, [mode, round]);
+
+  // What the framed app says about its own sign-in. Only that app's window, from that app's origin.
+  useEffect(() => {
+    if (!appUrl) return;
+    const origin = new URL(appUrl).origin;
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== origin || e.source !== frame.current?.contentWindow) return;
+      const d = e.data as { source?: string; type?: string; state?: string } | null;
+      if (d?.source !== "onelocal-partner-app" || d.type !== "auth") return;
+      if (d.state === "signed_in") { if (frame.current) frame.current.src = `${appUrl}/#`; }   // the token leaves the address
+      else if (d.state === "signed_out") {
+        if (outWait.current) outWait.current();
+        else { void call("signout"); setMode("signin"); }
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
   }, [appUrl]);
 
-  const signedIn = (login: string, session: string) => {
-    try { localStorage.setItem(SIGNED_IN, JSON.stringify({ login })); } catch { /* ignore */ }
-    setWho(login); setLoaded(false);
-    // the app reads the session from the fragment once and wipes it (one-local-flutter lib/auth/web_handoff.dart)
-    setSrc(`${appUrl}/#ol_session=${encodeURIComponent(session)}`); setRound(n => n + 1); setMode("app");
-  };
-  const signOut = () => {
-    try { localStorage.removeItem(SIGNED_IN); } catch { /* ignore */ }
-    setSigningOut(true); setLoaded(false);
-    setSrc(`${appUrl}/#ol_signout=1`); setRound(n => n + 1); setMode("signin");
+  const signOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    await call("signout");
+    // the app is told to drop its own session too; the form comes back when it answers, or after 5 seconds
+    await new Promise<void>(done => {
+      const t = setTimeout(done, 5000);
+      outWait.current = () => { clearTimeout(t); done(); };
+      if (frame.current) frame.current.src = `${appUrl}/#ol_signout=1`;
+    });
+    outWait.current = null;
+    setMode("signin"); setSigningOut(false);
   };
 
   return (
@@ -57,8 +102,8 @@ export function Dashboard({ appUrl, fonts }: { appUrl: string | null; fonts: str
             {mode === "app" ? (
               <div className="flex min-w-0 items-center gap-1">
                 <span className="ol-bar-link min-w-0 truncate max-md:hidden" title={who}>{who}</span>
-                <button type="button" onClick={() => { setLoaded(false); setSrc(appUrl); setRound(n => n + 1); }} aria-label="Reload the dashboard" className="ol-bar-btn"><RotateCw className="size-4" /></button>
-                <button type="button" onClick={signOut} className="ol-bar-cta"><LogOut className="mr-1.5 size-4" aria-hidden />Sign out</button>
+                <button type="button" onClick={() => void open()} aria-label="Reload the dashboard" className="ol-bar-btn"><RotateCw className="size-4" /></button>
+                <button type="button" onClick={() => void signOut()} disabled={signingOut} className="ol-bar-cta"><LogOut className="mr-1.5 size-4" aria-hidden />Sign out</button>
               </div>
             ) : (
               <div className="flex items-center gap-1">
@@ -69,11 +114,11 @@ export function Dashboard({ appUrl, fonts }: { appUrl: string | null; fonts: str
           </div>
         </header>
 
-        {mode === "app" && src && (
+        {mode === "app" && (
           <main className="relative min-h-0 flex-1 px-3 pb-3">
             <div className="relative size-full overflow-hidden rounded-2xl border border-(--line) bg-white shadow-[0_24px_48px_-32px_oklch(0.19_0.045_156/0.55)]">
               {!loaded && <p className="absolute inset-0 grid place-items-center text-(--soft)" role="status">Opening your dashboard…</p>}
-              <iframe key={round} src={src} title="OneLocal Partner dashboard" onLoad={() => setLoaded(true)}
+              <iframe ref={frame} key={round} title="OneLocal Partner dashboard" onLoad={() => setLoaded(true)}
                 allow="camera; microphone; geolocation; clipboard-read; clipboard-write" className="relative size-full border-0" />
             </div>
           </main>
@@ -94,7 +139,7 @@ export function Dashboard({ appUrl, fonts }: { appUrl: string | null; fonts: str
                 ))}
               </dl>
             </div>
-            {appUrl ? <SignIn onSignedIn={signedIn} /> : (
+            {appUrl ? <SignIn onSignedIn={() => void open()} /> : (
               <div className="ol-card p-7">
                 <p className="ol-display text-2xl">The dashboard isn&apos;t connected yet.</p>
                 <p className="mt-3 text-(--soft)">Your application is safe. Our Latur team will call you, and you can use the OneLocal Partner app on your phone meanwhile.</p>
@@ -104,8 +149,6 @@ export function Dashboard({ appUrl, fonts }: { appUrl: string | null; fonts: str
           </main>
         )}
       </div>
-      {/* Signing out: the app is opened once, out of sight, so it drops its own session too. */}
-      {signingOut && src && <iframe key={`out-${round}`} src={src} title="" aria-hidden className="hidden" onLoad={() => setTimeout(() => setSigningOut(false), 1500)} />}
     </div>
   );
 }
@@ -123,11 +166,11 @@ const EMAIL_CODES_ON = true;
 
 async function ask(body: Record<string, string>) {
   const r = await fetch(`${API}/partner-sign-in`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
-  const j = r ? ((await r.json().catch(() => ({}))) as { session?: string; sent?: boolean; detail?: string }) : {};
+  const j = r ? ((await r.json().catch(() => ({}))) as { signedIn?: boolean; sent?: boolean; detail?: string }) : {};
   return { ok: !!r?.ok, ...j, detail: j.detail ?? (r ? "Something went wrong. Please try again." : "We couldn't reach OneLocal. Check your connection and try again.") };
 }
 
-function SignIn({ onSignedIn }: { onSignedIn: (login: string, session: string) => void }) {
+function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   const [way, setWay] = useState<Way>("code");
   const [channel, setChannel] = useState<Channel>("phone");
   const [phone, setPhone] = useState("");
@@ -149,7 +192,16 @@ function SignIn({ onSignedIn }: { onSignedIn: (login: string, session: string) =
 
   const digits = phone.replace(/\D/g, "").replace(/^(91|0)(?=[6-9]\d{9}$)/, "");
   const target = channel === "phone" ? digits : email.trim().toLowerCase();
-  const switchWay = (w: Way) => { setWay(w); setError(null); setNotice(null); setSentTo(null); setCode(""); };
+  // what was typed goes with the person to the other way of signing in
+  const switchWay = (w: Way) => {
+    if (w === "password" && !login) setLogin(target);
+    if (w === "code" && login.trim()) {
+      const mail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(login.trim());
+      setChannel(mail ? "email" : "phone");
+      if (mail) setEmail(e => e || login.trim()); else setPhone(p => p || login.trim());
+    }
+    setWay(w); setError(null); setNotice(null); setSentTo(null); setCode("");
+  };
 
   const send = async () => {
     if (channel === "phone" ? !/^[6-9]\d{9}$/.test(digits) : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(target)) {
@@ -167,7 +219,7 @@ function SignIn({ onSignedIn }: { onSignedIn: (login: string, session: string) =
     setBusy(true); setError(null);
     const r = await ask({ action: "verify", login: sentTo, code: value });
     setBusy(false);
-    if (r.ok && r.session) { onSignedIn(sentTo, r.session); return; }
+    if (r.ok && r.signedIn) { onSignedIn(); return; }
     setError(r.detail);
   };
   const withPassword = async () => {
@@ -176,7 +228,7 @@ function SignIn({ onSignedIn }: { onSignedIn: (login: string, session: string) =
     setBusy(true); setError(null);
     const r = await ask({ login: login.trim(), password });
     setBusy(false);
-    if (r.ok && r.session) { setPassword(""); onSignedIn(login.trim(), r.session); return; }
+    if (r.ok && r.signedIn) { setPassword(""); onSignedIn(); return; }
     setError(r.detail);
   };
   const forgot = async () => {

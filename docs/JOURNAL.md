@@ -1,5 +1,21 @@
 # OneLocal Partner Website — Development Journal
 
+## 2026-12-02 — One sign-in for the website and the framed app (audit W3-W9, W14-W19, W21)
+
+**The website now keeps its own session in a cookie, so the Partner app inside `/dashboard` opens signed in on every visit.**
+
+- **Why:** the dashboard only remembered "signed in" in the browser, kept a long-lived token in page script and in the frame's address,
+  and finishing registration signed nobody in.
+- **What changed:** cookie `ol_partner` (refresh token, `HttpOnly`) set by `partner-sign-in` and at the end of `/join`; new
+  `/ol-api/partner-session` (`handoff` gives the app a separate session, `signout` ends it); the dashboard asks for it on load and listens
+  for the app's `signed_in` / `signed_out` messages. Registration signs in only a login made in that request or the one holding the
+  SMS-proven number, never a login matched by email. All `ol-api` POSTs refuse a foreign `Origin`.
+- **Hardening:** try-limits fail closed (503) for sign-in codes and passwords, sign-up saves and number checks; an SMS goes out only for
+  a number with a saved draft; security headers in `next.config.ts`; link addresses no longer come from the request; the unconfirmed-email
+  answer is the same as a wrong password; the old `supabase/remote_*.sql` stopgap scripts are deleted.
+- **Still open:** the app side of the same contract (ticket `app-auth`); logins with no email cannot be handed to the app (the hand-over
+  needs the login's email); decisions W1, W2 (see the audit).
+
 ## 2026-10-14 — OneLocal Partner Website: partner sign-up broken, confirmation link off-brand
 
 **Partner sign-ups failed with "permission denied"; the website now uses its own server key and its own confirmation page.**
@@ -13,7 +29,7 @@
   sign-up after database or dashboard changes. There is no automated end-to-end check against the live project.
 - **Structural decisions:** The website server now calls the sign-up function with a server-only secret key, so the
   public role never needs access and the Security Advisor stays clean. The alternative, giving the public role access
-  back, is kept only as a stopgap script (`supabase/remote_regrant_submit.sql`) because the advisor will flag it
+  back, is kept only as a stopgap script (`remote_regrant_submit.sql`, since deleted) because the advisor will flag it
   again and someone may remove it again. Email confirmation now lands on `/auth/confirm` on the website, which spends
   the token server-to-server, so partners never see supabase.co. Confirmation needs a button tap so that email link
   scanners cannot use up the link before the partner opens it.

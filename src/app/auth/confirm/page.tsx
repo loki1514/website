@@ -18,10 +18,10 @@ export default async function ConfirmPage({ searchParams }: { searchParams: Prom
   const error = status === "failed" || Boolean(one(q.error) || one(q.error_description));
 
   let title: string, body: string;
-  if (status === "ok") [title, body] = ["Your email is confirmed.", "You can now sign in to the One Local Partner app with this email and the password you chose. Your shop appears there once it is approved."];
-  else if (error) [title, body] = ["This link has expired or was already used.", "If you already confirmed, just sign in to the One Local Partner app. Otherwise our team will help you when we call."];
+  if (status === "ok") [title, body] = ["Your email is confirmed.", "You can now sign in to your partner dashboard with this email and the password you chose."];
+  else if (error) [title, body] = ["This link has expired or was already used.", "If you already confirmed, just sign in to your partner dashboard. Otherwise our team will help you when we call."];
   else if (tokenHash) [title, body] = ["Confirm your email", "One tap and your OneLocal partner login is ready."];
-  else [title, body] = ["Your email is confirmed.", "You can now sign in to the One Local Partner app."];
+  else [title, body] = ["Your email is confirmed.", "You can now sign in to your partner dashboard."];
 
   return (
     <PageShell centred>
@@ -35,7 +35,10 @@ export default async function ConfirmPage({ searchParams }: { searchParams: Prom
             <button type="submit" className="ol-pill">Confirm my email</button>
           </form>
         ) : (
-          <Link href="/" className="ol-pill is-quiet">Go home</Link>
+          <>
+            <Link href="/dashboard" className="ol-pill">Sign in</Link>
+            <Link href="/" className="ol-pill is-quiet">Go home</Link>
+          </>
         )}
       </div>
     </PageShell>

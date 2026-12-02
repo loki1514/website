@@ -84,7 +84,7 @@ export function Onboarding({ fonts }: { fonts: string }) {
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");          // the SMS code being typed (never saved)
   const [codeSentTo, setCodeSentTo] = useState(""); // the number the last code went to
-  const [done, setDone] = useState<{ reference: string | null; existing: boolean; login?: string; appCode?: boolean; blocked?: string } | null>(null);
+  const [done, setDone] = useState<{ reference: string | null; existing: boolean; login?: string; appCode?: boolean; blocked?: string; signedIn?: boolean } | null>(null);
   const key = useRef("");
 
   const flow = screensFor(f.partner_type);
@@ -190,7 +190,7 @@ export function Onboarding({ fonts }: { fonts: string }) {
     const r = await fetch(`${API}/partner-applications`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...fields, owner_phone: digits10(f.phone), phone: business_phone.trim() ? digits10(business_phone) : digits10(f.phone), address, gstin: f.gstin.toUpperCase(), ...(notes ? { notes } : {}), stage, submit_key: key.current, ...(stage === "submit" ? { password: pw.password } : {}) }) }).catch(() => null);
     const body = r ? await r.json().catch(() => ({})) : {};
     if (!r || !r.ok) throw new Error(body?.detail ?? "We couldn't reach OneLocal. Check your connection and try again.");
-    return body as { reference: string | null; existing: boolean; status: string; login?: string; app_code?: boolean; blocked?: string };
+    return body as { reference: string | null; existing: boolean; status: string; login?: string; app_code?: boolean; blocked?: string; signed_in?: boolean };
   };
 
   // 0740: the SMS code that proves the number (the website's server talks to Supabase)
@@ -211,7 +211,7 @@ export function Onboarding({ fonts }: { fonts: string }) {
     if (e) { setError(e); say(screen === "password" && passwordOk(pw.password) && pw.password !== pw.confirm ? "passwordMismatch" : "error", "confused"); return; }
     if (screen === "review") {
       setBusy(true); say("submitting", "thinking");
-      try { const r = await post("submit"); say("success", "celebrate"); react("celebrate", 7000); setPw({ password: "", confirm: "" }); setDone({ reference: r.reference, existing: r.existing, login: r.login, appCode: r.app_code, blocked: r.blocked }); try { localStorage.removeItem(STORAGE); } catch { /* ignore */ } }
+      try { const r = await post("submit"); say("success", "celebrate"); react("celebrate", 7000); setPw({ password: "", confirm: "" }); setDone({ reference: r.reference, existing: r.existing, login: r.login, appCode: r.app_code, blocked: r.blocked, signedIn: r.signed_in }); try { localStorage.removeItem(STORAGE); } catch { /* ignore */ } }
       catch (err) { setError((err as Error).message); say("error", "sad"); }
       finally { setBusy(false); }
       return;
@@ -312,7 +312,7 @@ export function Onboarding({ fonts }: { fonts: string }) {
 
         <main className="ol-form-main mx-auto grid w-full max-w-6xl flex-1 gap-x-12 px-5 pt-14 pb-10 md:px-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:px-10 lg:pt-10">
           <div className="min-w-0">
-            {done ? <Done reference={done.reference} existing={done.existing} business={f.business_name} email={f.email} login={done.login} appCode={done.appCode} blocked={done.blocked} /> : (
+            {done ? <Done reference={done.reference} existing={done.existing} business={f.business_name} email={f.email} login={done.login} appCode={done.appCode} blocked={done.blocked} signedIn={done.signedIn} /> : (
               <form noValidate onSubmit={e => { e.preventDefault(); void next(); }} className="max-w-xl">
                 <AnimatePresence mode="wait" custom={dir} initial={false}>
                   <motion.section key={screen} custom={dir} variants={variants} initial="enter" animate="center" exit="exit">
@@ -617,7 +617,7 @@ function Password({ email, pw, setPw }: { email: string; pw: { password: string;
   useEffect(() => { if (!pw.password) return; if (strong !== was.current) { was.current = strong; say(strong ? "passwordStrong" : "passwordWeak", strong ? "proud" : undefined); } }, [strong, pw.password, say]);
   const label = ["Too short", "Weak", "Okay", "Strong", "Very strong"][score];
   return <>
-    <Q help={<>You will sign in to the One Local Partner app with <span className="break-all">{email}</span> and this password, once your shop is approved.</>}>Pick a <em>password</em></Q>
+    <Q help={<>You will sign in to your partner dashboard with <span className="break-all">{email}</span> and this password.</>}>Pick a <em>password</em></Q>
     <div className="mt-7 grid gap-4 sm:grid-cols-2">
       <Field label="Password">
         <div className="relative"><Input type={show ? "text" : "password"} tip="password" value={pw.password} onValue={v => setPw({ ...pw, password: v })} placeholder="8+ characters, with a number" autoComplete="new-password" className="pr-20" />
@@ -702,8 +702,9 @@ const BLOCKED: Record<string, string> = {
   store_not_created: "We could not set up your store just now. Our team will set it up when they call you.",
 };
 
-function Done({ reference, existing, business, email, login, appCode, blocked }: { reference: string | null; existing: boolean; business: string; email: string; login?: string; appCode?: boolean; blocked?: string }) {
-  const loginLine = appCode || login === "created" ? <>Sign in with <b className="break-all">{email}</b> and the password you just set.</>
+function Done({ reference, existing, business, email, login, appCode, blocked, signedIn }: { reference: string | null; existing: boolean; business: string; email: string; login?: string; appCode?: boolean; blocked?: string; signedIn?: boolean }) {
+  const loginLine = signedIn ? <>You are signed in already, so your dashboard opens straight away.</>
+    : appCode || login === "created" ? <>Sign in with <b className="break-all">{email}</b> and the password you just set.</>
     : login === "exists" ? <>This email already had a OneLocal login, so your store uses it. Sign in with that login: its password, or Google in the Partner app.</>
     : login === "confirm_email" ? <>First confirm your email: we sent a link to <b className="break-all">{email}</b>.</>
     : login === "failed" ? <>We could not set up your login just now. Our team will help you with it on the call.</>
@@ -751,7 +752,7 @@ function Done({ reference, existing, business, email, login, appCode, blocked }:
       </ol>
 
       <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
-        {canSignIn && <Link href="/dashboard" className="ol-pill">Open my dashboard<ArrowRight className="size-5" aria-hidden /></Link>}
+        {canSignIn && <Link href="/dashboard" className="ol-pill">{signedIn ? "Open my dashboard" : "Sign in"}<ArrowRight className="size-5" aria-hidden /></Link>}
         <Link href="/" className="ol-label text-base underline underline-offset-4">Back to home</Link>
       </div>
     </motion.div>

@@ -1,36 +1,21 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# OneLocal partner website
 
-## Getting Started
+partner.onelocal.co: the landing page, the partner sign-up (`/join`), the partner sign-in and dashboard (`/dashboard`) and the legal pages.
+Next.js 15, React 19, Tailwind 4. Run it with `npm run dev` (port 3100).
 
-First, run the development server:
+## Sign-in and the dashboard
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- `/ol-api/partner-sign-in` checks a code or password with Supabase Auth, server to server, and sets the website's session cookie
+  `ol_partner` (the refresh token, `HttpOnly`, 30 days). No token is ever returned to page script.
+- `/ol-api/partner-session` renews that session and gives the framed Partner app its own session (`handoff`), or ends it (`signout`).
+- `/dashboard` frames the Partner app (`PARTNER_APP_URL`) and passes it the session once in the address fragment. The app reports
+  `signed_in` / `signed_out` by `postMessage`. Finishing `/join` signs the new partner in when this request made the login or it
+  is the login that holds the SMS-proven number.
+- Every POST under `/ol-api` refuses a foreign `Origin`.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Settings (server environment)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (server only), `PUBLIC_SITE_URL`, `PARTNER_APP_URL`,
+`NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY`. `PARTNER_APP_URL` is also read when the app is built, for the security headers in `next.config.ts`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Database changes live in the shared `database/` project, not here.
