@@ -5,7 +5,7 @@
 // VINII Partner login through Supabase's normal sign-up. Without those vars the request is forwarded to the One
 // Local backend as before. Only the body is passed on; no cookies or other headers.
 import { appLang } from "@/lib/ol-lines";
-import { refreshSession, sameOrigin, sessionCookie, setSessionCookie } from "../_session";
+import { passwordSession, refreshSession, sameOrigin, sessionCookie, setSessionCookie } from "../_session";
 
 const BACKEND = (process.env.ONELOCAL_API_ORIGIN ?? "http://localhost:8100").replace(/\/$/, "");
 const SUPABASE_URL = process.env.SUPABASE_URL?.replace(/\/$/, "");
@@ -248,10 +248,18 @@ export async function POST(request: Request) {
         if (attached?.reason && attached.reason !== "draft") receipt.blocked = attached.reason;
         // The session partner-phone set when the number was proven stays only when that login owns this application. Any other login (an
         // existing one matched by email, say) is not signed in: that person uses the sign-in form.
+        // Setting the password ended the login's other sessions, so when it was set on the proven-number login a fresh session is made from it.
         const token = sessionCookie(request);
-        if (token) {
+        let kept: string | null = null;
+        if (onPhone?.way === "mobile_password") {
+          const fresh = await passwordSession(phone, password as string);
+          if (fresh && fresh.user.id === made.id) kept = fresh.refresh;
+        }
+        if (!kept && token) {
           const s = token === "app" ? null : await refreshSession(token);
-          const kept = s && made.state === "created" && s.user.id === made.id ? s.refresh : null;
+          kept = s && made.state === "created" && s.user.id === made.id ? s.refresh : null;
+        }
+        if (kept || token) {
           receipt.signed_in = !!kept;
           return Response.json(receipt, { status: 201, headers: { "set-cookie": setSessionCookie(request, kept) } });
         }

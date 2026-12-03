@@ -45,6 +45,23 @@ export async function refreshSession(token: string): Promise<{ refresh: string; 
   }
 }
 
+// A fresh session from the number and password the person just set (the password grant). Never logs or returns the password.
+export async function passwordSession(phone10: string, password: string): Promise<{ refresh: string; user: { id: string } } | null> {
+  if (!SUPABASE_URL || !SUPABASE_KEY) return null;
+  try {
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+      method: "POST",
+      headers: { "content-type": "application/json", apikey: SUPABASE_KEY, authorization: `Bearer ${SUPABASE_KEY}` },
+      body: JSON.stringify({ phone: `+91${phone10}`, password }),
+      cache: "no-store",
+    });
+    const j = r.ok ? ((await r.json().catch(() => ({}))) as { refresh_token?: string; user?: { id?: string } }) : {};
+    return j.refresh_token && j.user?.id ? { refresh: j.refresh_token, user: { id: j.user.id } } : null;
+  } catch {
+    return null;
+  }
+}
+
 // A session for [userId], made on the server (Auth admin: a one-time sign-in link, spent at once; no email goes out).
 // Only for a CONFIRMED email: the link signs in as whoever owns the email and would confirm an unproven one as a side effect.
 export async function sessionFor(userId: string): Promise<string | null> {
