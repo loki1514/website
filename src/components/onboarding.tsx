@@ -325,7 +325,7 @@ export function Onboarding({ fonts }: { fonts: string }) {
                 </AnimatePresence>
                 <AnimatePresence>{error && <motion.p role="alert" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0, x: reduce ? 0 : [0, -6, 6, -3, 0] }} exit={{ opacity: 0 }} className="ol-card is-error mt-6 w-fit px-4 py-2.5 text-[0.95rem] font-semibold">{error}</motion.p>}</AnimatePresence>
                 <button type="submit" disabled={busy} onMouseEnter={() => react("playful", 900)} className="ol-pill mt-7 min-w-44">
-                  {busy ? "Saving…" : screen === "review" ? "Send application" : "Next"}<ArrowRight className="size-5" aria-hidden />
+                  {busy ? "Saving…" : screen === "review" ? "Create my account" : "Next"}<ArrowRight className="size-5" aria-hidden />
                 </button>
                 {screen === "name" && <SignInOffer />}
               </form>
@@ -707,11 +707,11 @@ function Done({ reference, existing, business, email, login, appCode, blocked, s
     <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }} className="max-w-xl">
       <span className="grid size-12 place-items-center rounded-full bg-(--forest) text-(--lime)"><Check className="size-6" strokeWidth={3} aria-hidden /></span>
       <h1 className="ol-title mt-5 text-[clamp(2rem,4.4vw,3.1rem)] text-balance">
-        {existing ? <>We already have <em>your application</em></> : <>Application <em>sent</em></>}
+        {existing ? <>We already have <em>your application</em></> : <>Account <em>created</em></>}
       </h1>
       <p className="ol-lead mt-3 max-w-[34rem] text-lg text-pretty">
         {existing ? <>Thank you, {business}. It is with our Latur team, who review every application.</>
-          : <>Thank you, {business}. Our Latur team reviews every application and will call you to verify your details.</>}
+          : <>Thank you, {business}. Your details are saved and your account is made. Open the dashboard to finish: choose a plan, add your PAN, documents and bank, accept the agreement, then submit.</>}
       </p>
       {blocked && BLOCKED[blocked] && <p role="status" className="ol-card mt-6 px-5 py-4 text-[0.95rem] font-semibold">{BLOCKED[blocked]}</p>}
 
@@ -733,8 +733,8 @@ function Done({ reference, existing, business, email, login, appCode, blocked, s
       <h2 className="ol-display mt-10 text-xl">What happens next</h2>
       <ol className="mt-4 grid gap-5">
         {[
-          { icon: Phone, head: "We call you", body: "Our Latur team calls to verify your business and answer your questions." },
-          { icon: LayoutDashboard, head: "Finish your details on the dashboard", body: <>Add your PAN, bank account and documents, and set up your catalogue. {loginLine}</> },
+          { icon: LayoutDashboard, head: "Finish on the dashboard", body: <>Choose a plan, add your PAN, documents and bank account, accept the agreement, then submit. {loginLine}</> },
+          { icon: Phone, head: "We call you", body: "Once you submit, our Latur team reviews your application and calls to verify your business." },
           { icon: Store, head: "Go live", body: "Once approved, you take orders and bookings on OneLocal and bill at the counter." },
         ].map(({ icon: I, head, body }, i) => (
           <li key={head} className="grid grid-cols-[2.75rem_1fr] gap-x-4">

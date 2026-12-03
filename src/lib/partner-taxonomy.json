@@ -301,20 +301,28 @@
  "restaurant": {
   "types": [
    {
-    "name": "North Indian",
-    "icon": "Flame"
+    "name": "Indian",
+    "icon": "Utensils"
+   },
+   {
+    "name": "Biryani",
+    "icon": "CookingPot"
+   },
+   {
+    "name": "Burger",
+    "icon": "Hamburger"
+   },
+   {
+    "name": "Pizza",
+    "icon": "Pizza"
    },
    {
     "name": "South Indian",
     "icon": "Leaf"
    },
    {
-    "name": "Maharashtrian",
-    "icon": "ChefHat"
-   },
-   {
-    "name": "Thali",
-    "icon": "Utensils"
+    "name": "North Indian",
+    "icon": "Flame"
    },
    {
     "name": "Chinese",
@@ -325,8 +333,12 @@
     "icon": "Drumstick"
    },
    {
-    "name": "Biryani",
-    "icon": "CookingPot"
+    "name": "Maharashtrian",
+    "icon": "ChefHat"
+   },
+   {
+    "name": "Thali",
+    "icon": "Utensils"
    },
    {
     "name": "Street food",
@@ -337,20 +349,16 @@
     "icon": "Sandwich"
    },
    {
-    "name": "Pizza",
-    "icon": "Pizza"
-   },
-   {
-    "name": "Burger",
-    "icon": "Hamburger"
-   },
-   {
     "name": "Seafood",
     "icon": "Fish"
    },
    {
     "name": "Juices & beverages",
     "icon": "Citrus"
+   },
+   {
+    "name": "Desserts & ice cream",
+    "icon": "IceCreamCone"
    },
    {
     "name": "Café",
@@ -365,8 +373,8 @@
     "icon": "Candy"
    },
    {
-    "name": "Desserts & ice cream",
-    "icon": "IceCreamCone"
+    "name": "Late night",
+    "icon": "Utensils"
    }
   ]
  },

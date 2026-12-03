@@ -242,7 +242,7 @@ export async function POST(request: Request) {
           : made.state === "exists" ? await attachExistingLogin(receipt.reference)
           : null;
         receipt.app_code = attached?.linked ?? false;
-        if (attached?.reason) receipt.blocked = attached.reason;
+        if (attached?.reason && attached.reason !== "draft") receipt.blocked = attached.reason;
         // The session partner-phone set when the number was proven stays only when that login owns this application. Any other login (an
         // existing one matched by email, say) is not signed in: that person uses the sign-in form.
         const token = sessionCookie(request);
