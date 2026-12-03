@@ -319,7 +319,7 @@ export function Onboarding({ fonts }: { fonts: string }) {
                     {screen === "delivery" && <Delivery f={f} set={set} />}
                     {screen === "papers" && <Papers f={f} set={set} />}
                     {screen === "call" && <Call f={f} set={set} />}
-                    {screen === "password" && <Password email={f.email} pw={pw} setPw={setPw} />}
+                    {screen === "password" && <Password pw={pw} setPw={setPw} />}
                     {screen === "review" && <Review f={f} goto={jump} />}
                   </motion.section>
                 </AnimatePresence>
@@ -444,7 +444,7 @@ function Verify({ phone, verified, code, setCode, onResend }: { phone: string; v
   useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
   const masked = `+91 ${phone.slice(0, 2)}xxxxxx${phone.slice(-2)}`;
   if (verified) return <>
-    <Q help="You can sign in with this number or your email later.">Number <em>confirmed</em></Q>
+    <Q help="This number is how you sign in to OneLocal.">Number <em>confirmed</em></Q>
     <p className="ol-card mt-7 flex w-fit items-center gap-2 px-4 py-3 text-[0.95rem] font-semibold"><Check className="size-5 text-(--leaf)" strokeWidth={3} />{masked}</p>
   </>;
   return <>
@@ -600,7 +600,7 @@ function Call({ f, set }: { f: Form; set: Setter }) {
   </>;
 }
 
-function Password({ email, pw, setPw }: { email: string; pw: { password: string; confirm: string }; setPw: (p: { password: string; confirm: string }) => void }) {
+function Password({ pw, setPw }: { pw: { password: string; confirm: string }; setPw: (p: { password: string; confirm: string }) => void }) {
   const { say } = useMascot();
   const [show, setShow] = useState(false);
   const score = [pw.password.length >= 8, /[A-Za-z]/.test(pw.password), /\d/.test(pw.password), /[^A-Za-z0-9]/.test(pw.password) || pw.password.length >= 12].filter(Boolean).length;
@@ -609,7 +609,7 @@ function Password({ email, pw, setPw }: { email: string; pw: { password: string;
   useEffect(() => { if (!pw.password) return; if (strong !== was.current) { was.current = strong; say(strong ? "passwordStrong" : "passwordWeak", strong ? "proud" : undefined); } }, [strong, pw.password, say]);
   const label = ["Too short", "Weak", "Okay", "Strong", "Very strong"][score];
   return <>
-    <Q help={<>Use it with your mobile number now, and with <span className="break-all">{email}</span> once you confirm the email from the link we send.</>}>Pick a <em>password</em></Q>
+    <Q help="You sign in with your mobile number and this password.">Pick a <em>password</em></Q>
     <div className="mt-7 grid gap-4 sm:grid-cols-2">
       <Field label="Password">
         <div className="relative"><Input type={show ? "text" : "password"} tip="password" value={pw.password} onValue={v => setPw({ ...pw, password: v })} placeholder="8+ characters, with a number" autoComplete="new-password" className="pr-20" />
