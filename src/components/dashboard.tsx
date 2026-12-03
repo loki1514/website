@@ -63,8 +63,10 @@ export function Dashboard({ appUrl, fonts }: { appUrl: string | null; fonts: str
       if (e.origin !== origin || e.source !== frame.current?.contentWindow) return;
       const d = e.data as { source?: string; type?: string; state?: string } | null;
       if (d?.source !== "onelocal-partner-app" || d.type !== "auth") return;
-      if (d.state === "signed_in") { if (frame.current) frame.current.src = `${appUrl}/#`; }   // the token leaves the address
-      else if (d.state === "signed_out") { void call("signout"); setMode("signin"); }
+      // "signed_in" needs nothing here. The frame's address is never touched again once it is set: a cross-origin frame reloads on
+      // every change, even of the part after "#", and the reloaded app would say "signed in" again, a loop that showed a white page.
+      // The token left in the frame's attribute is spent already (the app traded it for its own session and wiped its own address).
+      if (d.state === "signed_out") { void call("signout"); setMode("signin"); }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
@@ -88,8 +90,10 @@ export function Dashboard({ appUrl, fonts }: { appUrl: string | null; fonts: str
           </div>
         </header>}
         {mode === "app" && (
-          <main className="fixed inset-0 bg-white">
-            {!loaded && <p className="absolute inset-0 grid place-items-center text-(--soft)" role="status">Opening your dashboard…</p>}
+          // the app's own first screen is this same dark ground and lime ring (one-local-flutter web/index.html), so no white shows between them
+          <main className="fixed inset-0 bg-[#03150E]">
+            {!loaded && <div className="absolute inset-0 grid place-items-center" role="status" aria-label="Opening your dashboard">
+              <i className="size-10 animate-spin rounded-full border-3 border-white/15 border-t-[#B3F400]" /></div>}
             <iframe ref={frame} key={round} title="OneLocal Partner dashboard" onLoad={e => { if (e.currentTarget.getAttribute("src")) setLoaded(true); }}
               allow="camera; microphone; geolocation; clipboard-read; clipboard-write" className="relative block size-full border-0" />
           </main>
