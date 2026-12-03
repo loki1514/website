@@ -219,7 +219,7 @@ function Control({ t }: { t: LandingCopy["control"] }) {
         <motion.div className="lg:order-2" initial={{ y: 20 }} whileInView={{ y: 0 }} viewport={{ once: true, amount: 0.4 }} transition={{ duration: 0.7, ease: EASE }}>
           <Heading title={t.title} lead={t.lead} />
           <div className="ol-points mt-6 space-y-4 text-lg"><p>{paint(t.body)}</p><p>{paint(t.more)}</p></div>
-          <Link href="/dashboard" className="ol-pill mt-8">{t.cta}<ArrowRight className="size-5" aria-hidden /></Link>
+          <Link href="/dashboard?start=signup" className="ol-pill mt-8">{t.cta}<ArrowRight className="size-5" aria-hidden /></Link>
         </motion.div>
         <div className="ol-slot is-apps lg:order-1">
           <ContourField mood="sage" still className="absolute inset-0 size-full" />
