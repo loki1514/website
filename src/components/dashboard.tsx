@@ -3,13 +3,14 @@
 // The partner dashboard (partner.onelocal.co/dashboard). Two states:
 //  1. Sign in: the partner types the email or mobile number and the password (or a code). This website's server checks them
 //     (ol-api/partner-sign-in) and keeps the website's own session in a cookie that page script cannot read (ol_partner).
-//  2. The dashboard: the Partner app (the same app as on the phone, running on the web) fills the whole window under a slim bar.
-//     On every load the server (ol-api/partner-session) gives the app its own fresh session, passed once in the frame's address
-//     fragment. The app answers with a message when it is signed in or out; signed out brings the sign-in form back.
+//  2. The dashboard: the Partner app (the same app as on the phone, running on the web) fills the whole window, with no bar of this
+//     site's own. On every load the server (ol-api/partner-session) gives the app its own fresh session, passed once in the frame's
+//     address fragment. The app answers with a message when it is signed in or out. Signing out is done in the app (its own menu):
+//     its "signed out" ends this site's session too and brings the sign-in form back, so the app's own start screen never shows here.
 // Nothing about the session is kept in this browser's storage.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Eye, EyeOff, LogOut, RotateCw } from "lucide-react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { ContourField } from "@/components/landing/contour-field";
 import { API } from "@/lib/partners";
 
@@ -25,21 +26,18 @@ const call = async (action: "handoff" | "signout") => {
 
 export function Dashboard({ appUrl, fonts }: { appUrl: string | null; fonts: string }) {
   const [mode, setMode] = useState<Mode>("checking");
-  const [who, setWho] = useState("");
   const [round, setRound] = useState(0);
   const [loaded, setLoaded] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const next = useRef<string | null>(null);        // the address the frame loads next; never in state, so the token is not in React
   const asked = useRef(false);
-  const outWait = useRef<(() => void) | null>(null);
 
   // Asks the server for the app's own session (also right after a sign-in); no cookie, or one that no longer works, means the sign-in form.
   // No session at all means the app uses its own saved login.
   const open = async () => {
     const r = appUrl ? await call("handoff") : null;
     if (!r?.signedIn || !appUrl) { setMode("signin"); return; }
-    setWho(r.login ?? ""); setLoaded(false);
+    setLoaded(false);
     next.current = r.session ? `${appUrl}/#ol_session=${encodeURIComponent(r.session)}` : appUrl;
     setRound(n => n + 1); setMode("app");
   };
@@ -66,62 +64,34 @@ export function Dashboard({ appUrl, fonts }: { appUrl: string | null; fonts: str
       const d = e.data as { source?: string; type?: string; state?: string } | null;
       if (d?.source !== "onelocal-partner-app" || d.type !== "auth") return;
       if (d.state === "signed_in") { if (frame.current) frame.current.src = `${appUrl}/#`; }   // the token leaves the address
-      else if (d.state === "signed_out") {
-        if (outWait.current) outWait.current();
-        else { void call("signout"); setMode("signin"); }
-      }
+      else if (d.state === "signed_out") { void call("signout"); setMode("signin"); }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [appUrl]);
 
-  const signOut = async () => {
-    if (signingOut) return;
-    setSigningOut(true);
-    await call("signout");
-    // the app is told to drop its own session too; the form comes back when it answers, or after 5 seconds
-    await new Promise<void>(done => {
-      const t = setTimeout(done, 5000);
-      outWait.current = () => { clearTimeout(t); done(); };
-      next.current = `${appUrl}/#ol_signout=1`; setRound(n => n + 1);   // a fresh frame: the app reads the fragment only when it starts
-    });
-    outWait.current = null;
-    setMode("signin"); setSigningOut(false);
-  };
-
   return (
     <div className={`ol-landing ol-dashboard ${fonts} relative h-svh overflow-hidden`}>
       {mode !== "app" && <ContourField mood="cream" still className="fixed inset-0 size-full" />}
       <div className="relative flex h-svh flex-col">
-        {/* The same bar as the home page: logo home on the left, actions on the right. */}
-        <header data-tone="forest" className="z-10 px-3 pt-3 pb-3">
+        {/* The same bar as the home page: logo home on the left, actions on the right. Not over the app: it has the whole window. */}
+        {mode !== "app" && <header data-tone="forest" className="z-10 px-3 pt-3 pb-3">
           <div className="ol-glass ol-bar mx-auto flex h-12 max-w-5xl items-center justify-between gap-2 rounded-full pr-1.5 pl-4">
             <Link href="/" aria-label="OneLocal partners home" className="shrink-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/onelocal-logo-on-dark.png" alt="OneLocal" className="h-5 w-auto sm:h-6" />
             </Link>
-            {mode === "app" ? (
-              <div className="flex min-w-0 items-center gap-1">
-                {who && <span className="ol-bar-link min-w-0 truncate max-md:hidden" title={who}>{who}</span>}
-                <button type="button" onClick={() => void open()} aria-label="Reload the dashboard" className="ol-bar-btn"><RotateCw className="size-4" /></button>
-                <button type="button" onClick={() => void signOut()} disabled={signingOut} className="ol-bar-cta"><LogOut className="mr-1.5 size-4" aria-hidden />Sign out</button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-1">
-                <Link href="/" className="ol-bar-link shrink-0 whitespace-nowrap max-[399px]:hidden">Home</Link>
-                <Link href="/join" className="ol-bar-cta">Become a partner</Link>
-              </div>
-            )}
-          </div>
-        </header>
-
-        {mode === "app" && (
-          <main className="relative min-h-0 flex-1 px-3 pb-3">
-            <div className="relative size-full overflow-hidden rounded-2xl border border-(--line) bg-white shadow-[0_24px_48px_-32px_oklch(0.19_0.045_156/0.55)]">
-              {!loaded && <p className="absolute inset-0 grid place-items-center text-(--soft)" role="status">Opening your dashboard…</p>}
-              <iframe ref={frame} key={round} title="OneLocal Partner dashboard" onLoad={e => { if (e.currentTarget.getAttribute("src")) setLoaded(true); }}
-                allow="camera; microphone; geolocation; clipboard-read; clipboard-write" className="relative size-full border-0" />
+            <div className="flex items-center gap-1">
+              <Link href="/" className="ol-bar-link shrink-0 whitespace-nowrap max-[399px]:hidden">Home</Link>
+              <Link href="/join" className="ol-bar-cta">Become a partner</Link>
             </div>
+          </div>
+        </header>}
+        {mode === "app" && (
+          <main className="fixed inset-0 bg-white">
+            {!loaded && <p className="absolute inset-0 grid place-items-center text-(--soft)" role="status">Opening your dashboard…</p>}
+            <iframe ref={frame} key={round} title="OneLocal Partner dashboard" onLoad={e => { if (e.currentTarget.getAttribute("src")) setLoaded(true); }}
+              allow="camera; microphone; geolocation; clipboard-read; clipboard-write" className="relative block size-full border-0" />
           </main>
         )}
 
