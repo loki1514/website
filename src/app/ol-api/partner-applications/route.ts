@@ -4,16 +4,19 @@
 // idempotency key and never echoes personal data back. On the final submit the server then creates the partner's
 // VINII Partner login through Supabase's normal sign-up. Without those vars the request is forwarded to the One
 // Local backend as before. Only the body is passed on; no cookies or other headers.
+import { refreshSession, sameOrigin, sessionCookie, setSessionCookie } from "../_session";
+
 const BACKEND = (process.env.ONELOCAL_API_ORIGIN ?? "http://localhost:8100").replace(/\/$/, "");
 const SUPABASE_URL = process.env.SUPABASE_URL?.replace(/\/$/, "");
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY;
-// Server-only secret (never NEXT_PUBLIC_): the route uses it to create the login already confirmed, to link it to the application and make the
+// Server-only secret (never NEXT_PUBLIC_): the route uses it to create the login (its email unconfirmed until the partner opens the link), to link it to the application and make the
 // partner's store (database function ol_partner_application_attach_login, migration 0345), and to call the application function so the public
 // (anon) role never needs EXECUTE on it (Supabase's Security Advisor flags anon-executable SECURITY DEFINER functions; revoking that grant
 // is what broke sign-ups on 14 Oct 2026). Without it the sign-up still works; the partner just has no app code. Never expose it to the browser.
 const SERVICE_KEY = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
 const SUPABASE_RPC_KEY = SERVICE_KEY ?? SUPABASE_KEY;
-// Where the confirmation email sends people: the website's own /auth/confirm page, never a supabase.co address.
+// Where the confirmation email sends people: the website's own /auth/confirm page, never a supabase.co address. Not set: no link address is sent
+// and Supabase uses its own Site URL setting.
 const SITE_URL = process.env.PUBLIC_SITE_URL?.replace(/\/$/, "");
 
 type Login = "created" | "exists" | "confirm_email" | "failed";
@@ -33,15 +36,15 @@ function passwordProblem(password: unknown, phone: string, email: string): strin
 // Supabase's own sign-up, so the project's rules apply (password strength, email confirmation when switched on).
 // An email that already has an account comes back as a user with no identities (or a 422), never as an error
 // that could be used to probe which emails exist.
-async function createLogin(email: string, password: string, meta: Record<string, string>, site: string): Promise<{ state: Login; id?: string }> {
-  // With the server-only key, the login is created already confirmed through the Auth admin API. No Supabase
-  // email goes out and nobody is sent to a supabase.co page; the Latur team verifies the partner on the call.
+async function createLogin(email: string, password: string, meta: Record<string, string>): Promise<{ state: Login; id?: string }> {
+  // With the server-only key, the login is created through the Auth admin API, its email not confirmed: only the link in the confirmation
+  // email (sendConfirmation) confirms it.
   if (SUPABASE_RPC_KEY && SUPABASE_RPC_KEY !== SUPABASE_KEY) {
     try {
       const r = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
         method: "POST",
         headers: { "content-type": "application/json", apikey: SUPABASE_RPC_KEY, authorization: `Bearer ${SUPABASE_RPC_KEY}` },
-        body: JSON.stringify({ email, password, email_confirm: true, user_metadata: meta }),
+        body: JSON.stringify({ email, password, user_metadata: meta }),
         cache: "no-store",
       });
       const j = (await r.json().catch(() => ({}))) as { id?: string; error_code?: string; code?: string };
@@ -52,7 +55,7 @@ async function createLogin(email: string, password: string, meta: Record<string,
     }
   }
   try {
-    const r = await fetch(`${SUPABASE_URL}/auth/v1/signup?redirect_to=${encodeURIComponent(`${site}/auth/confirm`)}`, {
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/signup${SITE_URL ? `?redirect_to=${encodeURIComponent(`${SITE_URL}/auth/confirm`)}` : ""}`, {
       method: "POST",
       headers: { "content-type": "application/json", apikey: SUPABASE_KEY!, authorization: `Bearer ${SUPABASE_KEY}` },
       body: JSON.stringify({ email, password, data: meta }),
@@ -69,7 +72,7 @@ async function createLogin(email: string, password: string, meta: Record<string,
 }
 
 // Links the login that was just created to the application and makes the partner's store (Pending until approved). The database only
-// accepts a login created in the last hour with the application's own email, so an email that already had an account is never linked.
+// accepts a login with the application's own email that was created in the last hour or passed the SMS code on the owner number (0881).
 // Returns true when the application now has a login the app can sign in with the code for. Never throws: the sign-up has already worked.
 type Attached = { linked: boolean; reason?: string };
 async function attachLogin(reference: string, userId: string): Promise<Attached> {
@@ -89,6 +92,17 @@ async function attachLogin(reference: string, userId: string): Promise<Attached>
   } catch {
     return none;
   }
+}
+
+// Supabase's confirmation email for a login made with the Auth admin API (which sends none), linking to this website's /auth/confirm page,
+// the same as the email the normal sign-up sends. Never throws: the sign-up has already worked.
+async function sendConfirmation(email: string): Promise<void> {
+  await fetch(`${SUPABASE_URL}/auth/v1/resend${SITE_URL ? `?redirect_to=${encodeURIComponent(`${SITE_URL}/auth/confirm`)}` : ""}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", apikey: SUPABASE_KEY!, authorization: `Bearer ${SUPABASE_KEY}` },
+    body: JSON.stringify({ type: "signup", email }),
+    cache: "no-store",
+  }).catch(() => null);
 }
 
 // The email already has a OneLocal login (a customer's, say: one person, one login). Database 0738 links that login to the
@@ -112,7 +126,7 @@ async function attachExistingLogin(reference: string): Promise<Attached> {
 }
 
 // 0740: the login that holds the number the partner proved with the SMS code, if any. Adding the email and password to it makes ONE
-// login the partner can use with the number or the email. Returns the login's id when that worked; null when there is no proven login
+// login the partner can use with the number now, and with the email once its link confirms it. Returns the login's id when that worked; null when there is no proven login
 // or the email already belongs to another login (then the email's login is used, as before).
 async function loginOnProvenPhone(reference: string, email: string, password: string, meta: Record<string, string>): Promise<string | null> {
   if (!SERVICE_KEY) return null;
@@ -133,7 +147,7 @@ async function loginOnProvenPhone(reference: string, email: string, password: st
     const r = await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(id)}`, {
       method: "PUT",
       headers: { "content-type": "application/json", apikey: SERVICE_KEY, authorization: `Bearer ${SERVICE_KEY}` },
-      body: JSON.stringify({ email, password, email_confirm: true, user_metadata: meta }),
+      body: JSON.stringify({ email, password, user_metadata: meta }),
       cache: "no-store",
     });
     return r.ok ? id : null;
@@ -143,8 +157,8 @@ async function loginOnProvenPhone(reference: string, email: string, password: st
 }
 
 // Counts this sign-up save per visitor and per mobile number (database 0733 / 0737, kind "signup"), so the check for a number or email
-// that is already registered cannot be used to test many of them. Skipped without the server key.
-async function signupAllowed(ip: string, phone: string): Promise<boolean> {
+// that is already registered cannot be used to test many of them. Skipped without the server key; null when the count cannot be made.
+async function signupAllowed(ip: string, phone: string): Promise<boolean | null> {
   if (!SERVICE_KEY) return true;
   try {
     const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/ol_partner_signin_throttle`, {
@@ -153,13 +167,14 @@ async function signupAllowed(ip: string, phone: string): Promise<boolean> {
       body: JSON.stringify({ p_kind: "signup", p_ip: ip, p_login: phone }),
       cache: "no-store",
     });
-    return r.ok ? (await r.json()) !== false : true;
+    return r.ok ? (await r.json()) !== false : null;
   } catch {
-    return true;
+    return null;
   }
 }
 
 export async function POST(request: Request) {
+  if (!sameOrigin(request)) return Response.json({ detail: "Not allowed." }, { status: 403 });
   const body = await request.text();
   if (body.length > 64 * 1024) return Response.json({ detail: "Request too large." }, { status: 413 });
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
@@ -176,7 +191,9 @@ export async function POST(request: Request) {
       const email = String(fields.email ?? "").trim().toLowerCase();
       // 0761: the owner's own number (the login) when sent, else the one number the older form sends
       const phone = String(fields.owner_phone ?? fields.phone ?? "").replace(/\D/g, "").replace(/^(91|0)(?=[6-9]\d{9}$)/, "");
-      if (!(await signupAllowed(forwarded ?? "", phone))) return Response.json({ detail: "Too many tries. Please wait a while and try again." }, { status: 429 });
+      const counted = await signupAllowed(forwarded ?? "", phone);
+      if (counted === null) return Response.json({ detail: "Sign-ups are not available right now. Please try again in a minute." }, { status: 503 });
+      if (!counted) return Response.json({ detail: "Too many tries. Please wait a while and try again." }, { status: 429 });
       const password = fields.password;
       // The password is checked here and goes only to Supabase Auth, never into the application row.
       delete fields.password;
@@ -201,7 +218,10 @@ export async function POST(request: Request) {
         const formProblem = parsed.code === "P0400";
         return Response.json({ detail: formProblem && parsed.message ? parsed.message : "Please check the form and try again." }, { status: formProblem || r.status < 500 ? 400 : 502 });
       }
-      const receipt = JSON.parse(text) as { reference: string | null; status: string; existing: boolean; login?: Login; app_code?: boolean; blocked?: string };
+      const receipt = JSON.parse(text) as { reference: string | null; status: string; existing: boolean; login?: Login; app_code?: boolean; blocked?: string; signed_in?: boolean; by_email?: boolean };
+      // Another application already holds this number, so the draft was not saved. Said only after the SMS code (partner-phone verify):
+      // before it, the answer is the same for every number.
+      if (!submit && receipt.existing && !receipt.reference) return Response.json({ reference: null, status: "draft", existing: false }, { status: 201 });
       // The application is saved first; only a new submission creates the login, so a failed save or a repeat
       // submit never makes a stray account. If the login fails the application still stands, and the answer says so.
       if (submit && !receipt.existing) {
@@ -209,24 +229,29 @@ export async function POST(request: Request) {
         // the login that already holds the proven number (0740), else a new email login (createLogin)
         const onPhone = receipt.reference ? await loginOnProvenPhone(receipt.reference, email, password as string, meta) : null;
         const made: { state: Login; id?: string } = onPhone ? { state: "created", id: onPhone }
-          : await createLogin(email, password as string, meta, SITE_URL ?? new URL(request.url).origin);
-        receipt.login = made.state;
+          : await createLogin(email, password as string, meta);
+        if (made.state === "created" && SERVICE_KEY) await sendConfirmation(email);
+        // the same answer whether or not the email already had a login, so this cannot be used to find out who has an account
+        receipt.login = made.state === "exists" ? "created" : made.state;
+        // the login is not the one holding the proven number (its email was taken, or that login has another email): mobile sign-in
+        // would open a login with no store, so the last step points at the email instead
+        if (!onPhone) receipt.by_email = true;
         // The reference is also the app code, but only when the login really belongs to this application.
         const attached = !receipt.reference ? null
-          : onPhone ? await attachExistingLogin(receipt.reference)
           : made.state === "created" && made.id ? await attachLogin(receipt.reference, made.id)
           : made.state === "exists" ? await attachExistingLogin(receipt.reference)
           : null;
-        if (!onPhone && made.state === "exists" && receipt.reference && SERVICE_KEY) {
-          await fetch(`${SUPABASE_URL}/rest/v1/rpc/ol_partner_move_proven_phone`, {
-            method: "POST",
-            headers: { "content-type": "application/json", apikey: SERVICE_KEY, authorization: `Bearer ${SERVICE_KEY}` },
-            body: JSON.stringify({ p_reference: receipt.reference }),
-            cache: "no-store",
-          }).catch(() => null);
-        }
         receipt.app_code = attached?.linked ?? false;
         if (attached?.reason) receipt.blocked = attached.reason;
+        // The session partner-phone set when the number was proven stays only when that login owns this application. Any other login (an
+        // existing one matched by email, say) is not signed in: that person uses the sign-in form.
+        const token = sessionCookie(request);
+        if (token) {
+          const s = token === "app" ? null : await refreshSession(token);
+          const kept = s && made.state === "created" && s.user.id === made.id ? s.refresh : null;
+          receipt.signed_in = !!kept;
+          return Response.json(receipt, { status: 201, headers: { "set-cookie": setSessionCookie(request, kept) } });
+        }
       }
       return Response.json(receipt, { status: 201 });
     }

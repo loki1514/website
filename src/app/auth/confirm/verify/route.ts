@@ -2,12 +2,11 @@
 // partner back to /auth/confirm on this website with the result. The browser never visits supabase.co.
 const SUPABASE_URL = process.env.SUPABASE_URL?.replace(/\/$/, "");
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY;
-const SITE_URL = process.env.PUBLIC_SITE_URL?.replace(/\/$/, "");
 const TYPES = new Set(["email", "signup", "invite", "magiclink", "recovery", "email_change"]);
 
 export async function POST(request: Request) {
-  const site = SITE_URL ?? new URL(request.url).origin;
-  const back = (status: "ok" | "failed") => Response.redirect(`${site}/auth/confirm?status=${status}`, 303);
+  // a relative address: the partner lands on this same site, whatever the request's Host header said
+  const back = (status: "ok" | "failed") => new Response(null, { status: 303, headers: { location: `/auth/confirm?status=${status}` } });
   const form = await request.formData().catch(() => null);
   const tokenHash = String(form?.get("token_hash") ?? "");
   const type = String(form?.get("type") ?? "email");
