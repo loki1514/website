@@ -41,7 +41,8 @@ export function Dashboard({ appUrl, fonts }: { appUrl: string | null; fonts: str
     setLoaded(false);
     let lang = "en";   // the language picked on the website (the mascot's saved choice) opens the app in it
     try { lang = appLang(localStorage.getItem("onelocal.ol-lang.v1")); } catch { /* storage blocked */ }
-    next.current = r.session ? `${appUrl}/?lang=${lang}#ol_session=${encodeURIComponent(r.session)}` : `${appUrl}/?lang=${lang}`;
+    const cont = new URLSearchParams(window.location.search).get("continue") === "application" ? "&continue=application" : "";   // from the sign-up form: the app continues the registration
+    next.current = r.session ? `${appUrl}/?lang=${lang}${cont}#ol_session=${encodeURIComponent(r.session)}` : `${appUrl}/?lang=${lang}${cont}`;
     setRound(n => n + 1); setMode("app");
   };
 

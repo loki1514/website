@@ -15,6 +15,7 @@
 import { MapPin } from "./map-pin";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Candy, Check, ChefHat, ChevronLeft, Citrus, Coffee, CookingPot, Copy, Croissant, Drumstick, Fish, Flame, Hamburger, IceCreamCone, LayoutDashboard, Leaf, Pencil, Phone, Pizza, Popcorn, Sandwich, Soup, Store, Utensils, UtensilsCrossed, Wrench, type LucideIcon } from "lucide-react";
 import taxonomy from "@/lib/partner-taxonomy.json";
@@ -85,6 +86,8 @@ export function Onboarding({ fonts }: { fonts: string }) {
   const [code, setCode] = useState("");          // the SMS code being typed (never saved)
   const [codeSentTo, setCodeSentTo] = useState(""); // the number the last code went to
   const [done, setDone] = useState<{ reference: string | null; existing: boolean; login?: string; appCode?: boolean; blocked?: string; signedIn?: boolean; byEmail?: boolean; loginWay?: string } | null>(null);
+  const [opening, setOpening] = useState(false); // signed in after submit: the dashboard is opening, no Done page
+  const router = useRouter();
   const key = useRef("");
 
   const flow = screensFor(f.partner_type);
@@ -211,7 +214,7 @@ export function Onboarding({ fonts }: { fonts: string }) {
     if (e) { setError(e); say(screen === "password" && passwordOk(pw.password) && pw.password !== pw.confirm ? "passwordMismatch" : "error", "confused"); return; }
     if (screen === "review") {
       setBusy(true); say("submitting", "thinking");
-      try { const r = await post("submit"); say("success", "celebrate"); react("celebrate", 7000); setPw({ password: "", confirm: "" }); setDone({ reference: r.reference, existing: r.existing, login: r.login, appCode: r.app_code, blocked: r.blocked, signedIn: r.signed_in, byEmail: r.by_email, loginWay: r.login_way }); try { localStorage.removeItem(STORAGE); } catch { /* ignore */ } }
+      try { const r = await post("submit"); say("success", "celebrate"); react("celebrate", 7000); setPw({ password: "", confirm: "" }); try { localStorage.removeItem(STORAGE); } catch { /* ignore */ } if (r.signed_in && !r.blocked) { setOpening(true); router.replace("/dashboard?continue=application"); } else setDone({ reference: r.reference, existing: r.existing, login: r.login, appCode: r.app_code, blocked: r.blocked, signedIn: r.signed_in, byEmail: r.by_email, loginWay: r.login_way }); }
       catch (err) { setError((err as Error).message); say("error", "sad"); }
       finally { setBusy(false); }
       return;
@@ -304,7 +307,7 @@ export function Onboarding({ fonts }: { fonts: string }) {
 
         <main className="ol-form-main mx-auto grid w-full max-w-6xl flex-1 gap-x-12 px-5 pt-14 pb-10 md:px-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:px-10 lg:pt-10">
           <div className="min-w-0">
-            {done ? <Done reference={done.reference} existing={done.existing} business={f.business_name} email={f.email} login={done.login} appCode={done.appCode} blocked={done.blocked} signedIn={done.signedIn} byEmail={done.byEmail} loginWay={done.loginWay} /> : (
+            {opening ? <p className="text-[1.05rem] font-semibold" role="status">Opening your registration…</p> : done ? <Done reference={done.reference} existing={done.existing} business={f.business_name} email={f.email} login={done.login} appCode={done.appCode} blocked={done.blocked} signedIn={done.signedIn} byEmail={done.byEmail} loginWay={done.loginWay} /> : (
               <form noValidate onSubmit={e => { e.preventDefault(); void next(); }} className="max-w-xl">
                 <AnimatePresence mode="wait" custom={dir} initial={false}>
                   <motion.section key={screen} custom={dir} variants={variants} initial="enter" animate="center" exit="exit">
