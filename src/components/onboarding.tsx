@@ -678,7 +678,7 @@ function SignInOffer() {
       <span className="ol-ico grid size-11 shrink-0 place-items-center rounded-[0.8rem]"><LayoutDashboard className="size-5" aria-hidden /></span>
       <div className="min-w-0 flex-1">
         <p className="ol-label text-base">Already a OneLocal partner?</p>
-        <p className="ol-lead text-[0.95rem]">Sign in with the email and password from your application.</p>
+        <p className="ol-lead text-[0.95rem]">Sign in with your mobile number: a code by SMS, or your password.</p>
       </div>
       <Link href="/dashboard" className="ol-pill is-quiet !min-h-11 !px-5">Sign in<ArrowRight className="size-4" aria-hidden /></Link>
     </div>
