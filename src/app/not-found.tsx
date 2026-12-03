@@ -8,7 +8,7 @@ export default function NotFound() {
       <p className="mt-4 text-lg text-(--ink-soft)">The link may be old or mistyped.</p>
       <div className="mt-8 flex flex-wrap justify-center gap-4">
         <Link href="/" className="ol-pill">Go home</Link>
-        <Link href="/join" className="ol-pill is-quiet">Become a partner</Link>
+        <Link href="/dashboard?start=signup" className="ol-pill is-quiet">Become a partner</Link>
       </div>
     </PageShell>
   );

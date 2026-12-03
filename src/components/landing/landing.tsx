@@ -76,7 +76,7 @@ function Header({ t, chapters, stop, lang, setLang }: { t: LandingCopy["nav"]; c
             {LANGS.map(l => <button key={l} type="button" onClick={() => setLang(l)} aria-pressed={lang === l} lang={l === "hi" ? "hi" : undefined} className="ol-bar-link">{LANG_LABEL[l]}</button>)}
           </div>
           <Link href="/dashboard" className="ol-bar-link shrink-0 whitespace-nowrap">{t.signIn}</Link>
-          <span className="hidden sm:block"><Link href="/join" className="ol-bar-cta">{t.cta}</Link></span>
+          <span className="hidden sm:block"><Link href="/dashboard?start=signup" className="ol-bar-cta">{t.cta}</Link></span>
         </div>
       </div>
     </header>
@@ -106,7 +106,7 @@ function Together({ t }: { t: LandingCopy["together"] }) {
           <Heading title={t.title} lead={t.lead} />
           <p className="ol-display mt-8 max-w-[32ch] text-[clamp(1.45rem,2.5vw,2.05rem)]" style={{ fontWeight: 500, lineHeight: 1.3 }}>{t.body}</p>
           <p className="ol-lead mt-6 border-l-2 border-(--lime) pl-4 text-lg">{t.close}</p>
-          <Link href="/join" className="ol-pill mt-8">{t.cta}<ArrowRight className="size-5" aria-hidden /></Link>
+          <Link href="/dashboard?start=signup" className="ol-pill mt-8">{t.cta}<ArrowRight className="size-5" aria-hidden /></Link>
         </motion.div>
         <motion.div className="ol-photo" initial={{ y: 28 }} whileInView={{ y: 0 }} viewport={{ once: true, amount: 0.4 }} transition={{ duration: 0.9, ease: EASE }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -135,7 +135,7 @@ function Place({ t }: { t: LandingCopy["place"] }) {
       <div className={WRAP}>
         <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
           <div className="max-w-2xl"><Heading title={t.title} lead={t.lead} /></div>
-          <Link href="/join" className="ol-pill shrink-0 self-start md:self-auto">{t.cta}<ArrowRight className="size-5" aria-hidden /></Link>
+          <Link href="/dashboard?start=signup" className="ol-pill shrink-0 self-start md:self-auto">{t.cta}<ArrowRight className="size-5" aria-hidden /></Link>
         </div>
         <motion.div className="ol-slot is-wide mt-10 md:mt-12" initial={{ y: 24, scale: 0.985 }} whileInView={{ y: 0, scale: 1 }} viewport={{ once: true, amount: 0.3 }} transition={{ duration: 0.8, ease: EASE }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -163,7 +163,7 @@ function Charges({ t }: { t: LandingCopy["charges"] }) {
       <div className={`${WRAP} grid items-center gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]`}>
         <div>
           <Heading title={t.title} lead={t.lead} />
-          <Link href="/join" className="ol-pill mt-8">{t.cta}<ArrowRight className="size-5" aria-hidden /></Link>
+          <Link href="/dashboard?start=signup" className="ol-pill mt-8">{t.cta}<ArrowRight className="size-5" aria-hidden /></Link>
         </div>
         <motion.div className="ol-sheet" initial={{ y: 24 }} whileInView={{ y: 0 }} viewport={{ once: true, amount: 0.3 }} transition={{ duration: 0.8, ease: EASE }}>
           <ContourField mood="cream" still className="ol-sheet-map" />
@@ -194,7 +194,7 @@ function Help({ t }: { t: LandingCopy["help"] }) {
       <div className={`${WRAP} grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]`}>
         <div className="lg:sticky lg:top-28 lg:self-start">
           <Heading title={t.title} lead={t.lead} />
-          <Link href="/join" className="ol-pill mt-8">{t.cta}<ArrowRight className="size-5" aria-hidden /></Link>
+          <Link href="/dashboard?start=signup" className="ol-pill mt-8">{t.cta}<ArrowRight className="size-5" aria-hidden /></Link>
         </div>
         <ol ref={list} className="ol-way">
           {t.points.map((p, i) => { const Icon = HELP_ICONS[i]; return (
@@ -219,7 +219,7 @@ function Control({ t }: { t: LandingCopy["control"] }) {
         <motion.div className="lg:order-2" initial={{ y: 20 }} whileInView={{ y: 0 }} viewport={{ once: true, amount: 0.4 }} transition={{ duration: 0.7, ease: EASE }}>
           <Heading title={t.title} lead={t.lead} />
           <div className="ol-points mt-6 space-y-4 text-lg"><p>{paint(t.body)}</p><p>{paint(t.more)}</p></div>
-          <Link href="/dashboard" className="ol-pill mt-8">{t.cta}<ArrowRight className="size-5" aria-hidden /></Link>
+          <Link href="/dashboard?start=signup" className="ol-pill mt-8">{t.cta}<ArrowRight className="size-5" aria-hidden /></Link>
         </motion.div>
         <div className="ol-slot is-apps lg:order-1">
           <ContourField mood="sage" still className="absolute inset-0 size-full" />
@@ -255,7 +255,7 @@ function Start({ t }: { t: LandingCopy["start"] }) {
         </ol>
         <p className="ol-display mx-auto mt-14 max-w-2xl text-2xl md:text-3xl" style={{ fontWeight: 500, lineHeight: 1.2 }}>{t.close}</p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-4">
-          <Link href="/join" className="ol-pill">{t.cta}<ArrowRight className="size-5" aria-hidden /></Link>
+          <Link href="/dashboard?start=signup" className="ol-pill">{t.cta}<ArrowRight className="size-5" aria-hidden /></Link>
           <a href={`mailto:${LEGAL.contactEmail}?subject=${encodeURIComponent(t.demo)}`} className="ol-label underline decoration-(--em) decoration-2 underline-offset-[6px] hover:text-(--em)">{t.demo}</a>
         </div>
       </div>

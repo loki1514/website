@@ -9,7 +9,3 @@ export const PARTNERS = [
   { title: "Purushottam Super Market", src: "/partners/store-purushottam-icon.webp" },
 ];
 
-// The One Local backend (OL-ui app/api). By default the browser calls this website's /ol-api, which the website forwards
-// to the backend (next.config.ts), so it works from any device that can open the site, including a phone on the Wi-Fi.
-// NEXT_PUBLIC_ONELOCAL_API points straight at a public backend instead.
-export const API = (process.env.NEXT_PUBLIC_ONELOCAL_API ?? "/ol-api").replace(/\/$/, "");
