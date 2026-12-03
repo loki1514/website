@@ -13,6 +13,7 @@ import Link from "next/link";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { ContourField } from "@/components/landing/contour-field";
 import { API } from "@/lib/partners";
+import { appLang } from "@/lib/ol-lines";
 
 type Mode = "checking" | "signin" | "app";
 
@@ -38,7 +39,9 @@ export function Dashboard({ appUrl, fonts }: { appUrl: string | null; fonts: str
     const r = appUrl ? await call("handoff") : null;
     if (!r?.signedIn || !appUrl) { setMode("signin"); return; }
     setLoaded(false);
-    next.current = r.session ? `${appUrl}/#ol_session=${encodeURIComponent(r.session)}` : appUrl;
+    let lang = "en";   // the language picked on the website (the mascot's saved choice) opens the app in it
+    try { lang = appLang(localStorage.getItem("onelocal.ol-lang.v1")); } catch { /* storage blocked */ }
+    next.current = r.session ? `${appUrl}/?lang=${lang}#ol_session=${encodeURIComponent(r.session)}` : `${appUrl}/?lang=${lang}`;
     setRound(n => n + 1); setMode("app");
   };
 

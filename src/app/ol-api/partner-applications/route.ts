@@ -4,6 +4,7 @@
 // idempotency key and never echoes personal data back. On the final submit the server then creates the partner's
 // VINII Partner login through Supabase's normal sign-up. Without those vars the request is forwarded to the One
 // Local backend as before. Only the body is passed on; no cookies or other headers.
+import { appLang } from "@/lib/ol-lines";
 import { refreshSession, sameOrigin, sessionCookie, setSessionCookie } from "../_session";
 
 const BACKEND = (process.env.ONELOCAL_API_ORIGIN ?? "http://localhost:8100").replace(/\/$/, "");
@@ -125,10 +126,11 @@ async function attachExistingLogin(reference: string): Promise<Attached> {
   }
 }
 
-// 0740: the login that holds the number the partner proved with the SMS code, if any. Adding the email and password to it makes ONE
-// login the partner can use with the number now, and with the email once its link confirms it. Returns the login's id when that worked; null when there is no proven login
-// or the email already belongs to another login (then the email's login is used, as before).
-async function loginOnProvenPhone(reference: string, email: string, password: string, meta: Record<string, string>): Promise<string | null> {
+// 0740 / 0890: the login that holds the number the partner proved with the SMS code, if any. It is the partner's one login, whatever its email:
+// with no email it gets the email and password (the password only, when the email belongs to another account); with another email it keeps its
+// email and password and only gets the metadata (the person signs in with the number and a code). Null when there is no proven login.
+type PhoneOwner = { id: string; way: "mobile_password" | "mobile_code"; emailSet: boolean };
+async function loginOnProvenPhone(reference: string, email: string, password: string, meta: Record<string, string>): Promise<PhoneOwner | null> {
   if (!SERVICE_KEY) return null;
   try {
     const q = await fetch(`${SUPABASE_URL}/rest/v1/rpc/ol_partner_application_phone_user`, {
@@ -139,18 +141,18 @@ async function loginOnProvenPhone(reference: string, email: string, password: st
     });
     const id = q.ok ? ((await q.json().catch(() => null)) as string | null) : null;
     if (!id) return null;
-    const admin = { apikey: SERVICE_KEY, authorization: `Bearer ${SERVICE_KEY}` };
-    // a login that already has another email is never changed (the person signs in with that one)
-    const cur = await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(id)}`, { headers: admin, cache: "no-store" });
+    const url = `${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(id)}`;
+    const admin = { "content-type": "application/json", apikey: SERVICE_KEY, authorization: `Bearer ${SERVICE_KEY}` };
+    const put = (body: object) => fetch(url, { method: "PUT", headers: admin, body: JSON.stringify(body), cache: "no-store" }).then((r) => r.ok, () => false);
+    const cur = await fetch(url, { headers: admin, cache: "no-store" });
     const had = cur.ok ? String(((await cur.json().catch(() => ({}))) as { email?: string }).email ?? "").toLowerCase() : "";
-    if (had && had !== email) return null;
-    const r = await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(id)}`, {
-      method: "PUT",
-      headers: { "content-type": "application/json", apikey: SERVICE_KEY, authorization: `Bearer ${SERVICE_KEY}` },
-      body: JSON.stringify({ email, password, user_metadata: meta }),
-      cache: "no-store",
-    });
-    return r.ok ? id : null;
+    if (had && had !== email) {
+      await put({ user_metadata: meta });
+      return { id, way: "mobile_code", emailSet: false };
+    }
+    if (await put({ email, password, user_metadata: meta })) return { id, way: "mobile_password", emailSet: true };
+    // the email belongs to another account: the login still gets the password, the email stays on the application
+    return { id, way: (await put({ password, user_metadata: meta })) ? "mobile_password" : "mobile_code", emailSet: false };
   } catch {
     return null;
   }
@@ -195,6 +197,8 @@ export async function POST(request: Request) {
       if (counted === null) return Response.json({ detail: "Sign-ups are not available right now. Please try again in a minute." }, { status: 503 });
       if (!counted) return Response.json({ detail: "Too many tries. Please wait a while and try again." }, { status: 429 });
       const password = fields.password;
+      const language = appLang(fields.language);
+      delete fields.language;
       // The password is checked here and goes only to Supabase Auth, never into the application row.
       delete fields.password;
       if (submit) {
@@ -218,24 +222,23 @@ export async function POST(request: Request) {
         const formProblem = parsed.code === "P0400";
         return Response.json({ detail: formProblem && parsed.message ? parsed.message : "Please check the form and try again." }, { status: formProblem || r.status < 500 ? 400 : 502 });
       }
-      const receipt = JSON.parse(text) as { reference: string | null; status: string; existing: boolean; login?: Login; app_code?: boolean; blocked?: string; signed_in?: boolean; by_email?: boolean };
+      const receipt = JSON.parse(text) as { reference: string | null; status: string; existing: boolean; login?: Login; app_code?: boolean; blocked?: string; signed_in?: boolean; by_email?: boolean; login_way?: "mobile_password" | "mobile_code" };
       // Another application already holds this number, so the draft was not saved. Said only after the SMS code (partner-phone verify):
       // before it, the answer is the same for every number.
       if (!submit && receipt.existing && !receipt.reference) return Response.json({ reference: null, status: "draft", existing: false }, { status: 201 });
       // The application is saved first; only a new submission creates the login, so a failed save or a repeat
       // submit never makes a stray account. If the login fails the application still stands, and the answer says so.
       if (submit && !receipt.existing) {
-        const meta = { full_name: String(fields.owner_name ?? ""), business_name: String(fields.business_name ?? ""), signup_source: "partner_website" };
-        // the login that already holds the proven number (0740), else a new email login (createLogin)
+        const meta = { full_name: String(fields.owner_name ?? ""), business_name: String(fields.business_name ?? ""), signup_source: "partner_website", language };
+        // The login that holds the proven number (0740) is the only login: no email login is made or attached beside it. Only without one
+        // (no server key, or the number was not verified) a new email login is made (createLogin) or the email's older login is used.
         const onPhone = receipt.reference ? await loginOnProvenPhone(receipt.reference, email, password as string, meta) : null;
-        const made: { state: Login; id?: string } = onPhone ? { state: "created", id: onPhone }
-          : await createLogin(email, password as string, meta);
-        if (made.state === "created" && SERVICE_KEY) await sendConfirmation(email);
+        const made: { state: Login; id?: string } = onPhone ? { state: "created", id: onPhone.id } : await createLogin(email, password as string, meta);
+        if (made.state === "created" && SERVICE_KEY && (!onPhone || onPhone.emailSet)) await sendConfirmation(email);
         // the same answer whether or not the email already had a login, so this cannot be used to find out who has an account
         receipt.login = made.state === "exists" ? "created" : made.state;
-        // the login is not the one holding the proven number (its email was taken, or that login has another email): mobile sign-in
-        // would open a login with no store, so the last step points at the email instead
-        if (!onPhone) receipt.by_email = true;
+        if (onPhone) receipt.login_way = onPhone.way;
+        else receipt.by_email = true;
         // The reference is also the app code, but only when the login really belongs to this application.
         const attached = !receipt.reference ? null
           : made.state === "created" && made.id ? await attachLogin(receipt.reference, made.id)
