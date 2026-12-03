@@ -1,6 +1,8 @@
 // Everything Ol can say, in English, Hinglish (Hindi in Latin letters, the way Latur shop owners text) and Hindi (Devanagari).
 // Keys are events; {name} is filled in. Several lines per event, one is picked at random so Ol does not sound like a robot.
 export type OlLang = "en" | "hinglish" | "hi";
+// The Partner app's code for a website language ("hinglish" is "hi-en" there); anything unknown is English.
+export const appLang = (l: unknown): "en" | "hi" | "hi-en" => (l === "hi" ? "hi" : l === "hinglish" ? "hi-en" : "en");
 type Lines = Record<string, { en: string[]; hinglish: string[]; hi: string[] }>;
 
 export const OL_LINES: Lines = {
