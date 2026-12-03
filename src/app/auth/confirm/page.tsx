@@ -36,7 +36,7 @@ export default async function ConfirmPage({ searchParams }: { searchParams: Prom
           </form>
         ) : (
           <>
-            <Link href="/dashboard" className="ol-pill">Sign in</Link>
+            <Link href="/dashboard?start=signin" className="ol-pill">Sign in</Link>
             <Link href="/" className="ol-pill is-quiet">Go home</Link>
           </>
         )}

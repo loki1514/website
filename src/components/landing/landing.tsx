@@ -75,7 +75,7 @@ function Header({ t, chapters, stop, lang, setLang }: { t: LandingCopy["nav"]; c
           <div role="group" aria-label="Language" className="flex">
             {LANGS.map(l => <button key={l} type="button" onClick={() => setLang(l)} aria-pressed={lang === l} lang={l === "hi" ? "hi" : undefined} className="ol-bar-link">{LANG_LABEL[l]}</button>)}
           </div>
-          <Link href="/dashboard" className="ol-bar-link shrink-0 whitespace-nowrap">{t.signIn}</Link>
+          <Link href="/dashboard?start=signin" className="ol-bar-link shrink-0 whitespace-nowrap">{t.signIn}</Link>
           <span className="hidden sm:block"><Link href="/dashboard?start=signup" className="ol-bar-cta">{t.cta}</Link></span>
         </div>
       </div>

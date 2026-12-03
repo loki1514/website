@@ -18,7 +18,7 @@ export function PageShell({ children, centred = false }: { children: React.React
               <img src="/brand/onelocal-logo-on-dark.png" alt="OneLocal" className="h-5 w-auto sm:h-6" />
             </Link>
             <div className="flex items-center gap-1.5">
-              <Link href="/dashboard" className="ol-bar-link whitespace-nowrap max-[399px]:hidden">Sign in</Link>
+              <Link href="/dashboard?start=signin" className="ol-bar-link whitespace-nowrap max-[399px]:hidden">Sign in</Link>
               <Link href="/dashboard?start=signup" className="ol-bar-cta whitespace-nowrap">Become a partner</Link>
             </div>
           </div>

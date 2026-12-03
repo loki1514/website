@@ -2,7 +2,8 @@
 
 // The partner sign-up and sign-in (partner.onelocal.co/dashboard). The Partner app (the same app as on the phone, running on the web)
 // fills the whole window, with no bar of this site's own, and does its own sign-up and sign-in. This page only frames it:
-// "Become a partner" arrives with ?start=signup and the app opens on its Create account flow; "Sign in" opens its start screen.
+// "Become a partner" arrives with ?start=signup and the app opens on its Create account flow; "Sign in" with ?start=signin opens its
+// sign-in. A login the app already keeps goes straight to its dashboard either way.
 // The website keeps no session and no login of its own.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -19,7 +20,8 @@ export function Dashboard({ appUrl, fonts }: { appUrl: string | null; fonts: str
     if (!appUrl || !frame.current) return;
     let lang = "en";   // the language picked on the website (the mascot's saved choice) opens the app in it
     try { lang = appLang(localStorage.getItem("onelocal.ol-lang.v1")); } catch { /* storage blocked */ }
-    const start = new URLSearchParams(window.location.search).get("start") === "signup" ? "&start=signup" : "";
+    const want = new URLSearchParams(window.location.search).get("start");
+    const start = want === "signup" || want === "signin" ? `&start=${want}` : "";
     frame.current.src = `${appUrl}/?lang=${lang}${start}`;
   }, [appUrl]);
 
