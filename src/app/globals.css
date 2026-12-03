@@ -16,5 +16,3 @@
 /* On a phone the floating mascot would sit on top of the words being read, so it stays out of the way there. */
 @media (max-width: 767px) { [data-ol-floating] { display: none; } }
 
-/* Onboarding: the sticky header and footer must never hide the field the browser scrolls to. */
-html:has([data-onboarding]) { scroll-padding-top: 150px; scroll-padding-bottom: 110px; }

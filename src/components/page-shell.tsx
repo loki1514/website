@@ -19,7 +19,7 @@ export function PageShell({ children, centred = false }: { children: React.React
             </Link>
             <div className="flex items-center gap-1.5">
               <Link href="/dashboard" className="ol-bar-link whitespace-nowrap max-[399px]:hidden">Sign in</Link>
-              <Link href="/join" className="ol-bar-cta whitespace-nowrap">Become a partner</Link>
+              <Link href="/dashboard?start=signup" className="ol-bar-cta whitespace-nowrap">Become a partner</Link>
             </div>
           </div>
         </header>

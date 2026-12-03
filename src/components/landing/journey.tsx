@@ -113,7 +113,7 @@ export function Journey({ t, cta, onStop, onJump }: { t: LandingCopy["hero"]; ct
                 </motion.div>
               </AnimatePresence>
             </div>
-            <Link href="/join" className="ol-pill mt-7 sm:mt-9">{cta}<ArrowRight className="size-5" aria-hidden /></Link>
+            <Link href="/dashboard?start=signup" className="ol-pill mt-7 sm:mt-9">{cta}<ArrowRight className="size-5" aria-hidden /></Link>
           </div>
 
           {/* On a phone the handset keeps one size and sits just under the words; on a wide screen it stands beside them. */}

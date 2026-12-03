@@ -21,7 +21,7 @@ One Local gives a local business one system: its POS, its online listing, its cu
 - After approval the partner uses the Partner POS (Store, Restaurant or Service lane).
 
 ## Capabilities and Constraints
-- Next.js 15 + React 19 + Tailwind 4 + motion. Join flow at `/join`.
+- Next.js 15 + React 19 + Tailwind 4 + motion.
 - A partner chooses POS only, One Local listing only, or both (PAR-1). Sign-up needs a phone and an email (PAR-3).
 - Partners are paid every Wednesday for the week Monday to Sunday (MON-1).
 - A new shop shows "New", not a default rating (PAR-11).

@@ -10,8 +10,7 @@
 //   Moments:     waking when a page opens, excited on the main button, listening/working while typing,
 //                thinking while sending, confused on a mistake, celebrate after a sign-up, laughing when clicked,
 //                drowsy then sleeping after 30 s with no activity (any movement wakes it).
-//   Places:      bottom-right on every page (with a tip bubble); on the onboarding page it hops onto the text box
-//                you are typing in and slides along with your text (MascotFollower).
+//   Places:      bottom-right on every page (with a tip bubble).
 // Only those 16 animations are in ol.avatar.json, so the file stays small.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -20,7 +19,7 @@ import dynamic from "next/dynamic";
 import type { AvatarController } from "@bible-strong/avatar-react";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
-import { olLine, OL_TIPS, type OlLang } from "@/lib/ol-lines";
+import { olLine, type OlLang } from "@/lib/ol-lines";
 
 // Ol's drawing code is fetched after the page is up, so it never delays the first paint.
 const OlAvatar = dynamic(() => import("./mascot-avatar"), { ssr: false });
@@ -154,7 +153,6 @@ export function FloatingMascot() {
     sections.forEach(s => io.observe(s));
     return () => { io.disconnect(); clearTimeout(hide); };
   }, [path]);
-  if (path?.startsWith("/join")) return null; // the onboarding page runs its own MascotFollower
   return (
     <div data-ol-floating className="pointer-events-none fixed right-3 bottom-3 z-[2147483000] isolate flex items-end gap-2 sm:right-5 sm:bottom-5">
       <AnimatePresence mode="wait">
@@ -170,115 +168,5 @@ export function FloatingMascot() {
         <Mascot size="clamp(64px, 18vw, 96px)" />
       </div>
     </div>
-  );
-}
-
-// Onboarding: Ol sits on its "home" spot (the first visible element with data-mascot-home: the storefront panel on
-// laptops, a small spot in the header on phones) until a text box gets focus. Then it hops just under that box, slides
-// along with the caret as you type, and gives the tip for that field (data-ol-tip on the input, e.g. "Use your WhatsApp
-// number"). The form opens a row of exactly that height under the focused field (CSS var --ol-row, set here), so Ol and
-// its tip never cover the next field. Other moments (picks, errors, success) show what Ol says. Back home on blur.
-const caretCanvas = typeof document !== "undefined" ? document.createElement("canvas") : null;
-function caretX(input: HTMLInputElement | HTMLTextAreaElement) {
-  const style = getComputedStyle(input);
-  const ctx = caretCanvas?.getContext("2d");
-  const before = input.value.slice(0, input.selectionStart ?? input.value.length) || "";
-  if (ctx) ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-  const text = input.type === "password" ? "•".repeat(before.length) : before;
-  const width = ctx ? ctx.measureText(text).width : before.length * 8;
-  return parseFloat(style.paddingLeft) + width - input.scrollLeft;
-}
-
-// Where the speech bubble sits: beside Ol (right/left, while perched), above it (storefront panel) or below it (header).
-type Side = "right" | "left" | "above" | "below";
-type Spot = { x: number; y: number; scale: number; perched: boolean; tip: string | null; side: Side; room: number };
-const PERCH = 0.75; // Ol is a little smaller while sitting under a text box
-const GAP = 8;
-
-export function MascotFollower({ size = 64 }: { size?: number }) {
-  const { reduce, lang, speech, asleep } = useMascot();
-  const [spot, setSpot] = useState<Spot | null>(null);
-  const field = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
-  const bubbleRef = useRef<HTMLDivElement | null>(null);
-
-  const place = useCallback(() => {
-    const W = window.innerWidth;
-    const el = field.current;
-    if (el && document.activeElement === el) {
-      const r = el.getBoundingClientRect();
-      const s = size * PERCH;
-      const x = Math.max(r.left, Math.min(r.left + caretX(el) - s / 2, r.right - s));
-      const key = el.dataset.olTip;
-      const tip = key ? olLine(key, lang, {}, OL_TIPS) : null;
-      const right = W - (x + s + GAP) - 12, left = x - GAP - 12; // the tip reads best to the right; left only when cramped
-      setSpot({ x, y: r.bottom + 6, scale: PERCH, perched: true, tip, side: right >= 260 || right >= left ? "right" : "left", room: Math.min(300, right >= 260 || right >= left ? right : left) });
-      return;
-    }
-    const home = [...document.querySelectorAll<HTMLElement>("[data-mascot-home]")].map(h => h.getBoundingClientRect()).find(h => h.width > 0 && h.height > 0);
-    if (home) setSpot({ x: home.left, y: home.top, scale: home.width / size, perched: false, tip: null, side: home.top < 200 ? "below" : "above", room: Math.min(300, home.right - 12) });
-    else setSpot({ x: W - size - 16, y: window.innerHeight - size - 96, scale: 1, perched: false, tip: null, side: "left", room: Math.min(300, W - size - 40) });
-  }, [size, lang]);
-
-  useEffect(() => {
-    const isText = (t: EventTarget | null): t is HTMLInputElement | HTMLTextAreaElement =>
-      (t instanceof HTMLInputElement && ["text", "email", "tel", "search", "url", "number", "password"].includes(t.type)) || t instanceof HTMLTextAreaElement;
-    const onFocus = (e: FocusEvent) => { if (isText(e.target)) { field.current = e.target; place(); } };
-    const onBlur = () => { setTimeout(() => { if (!isText(document.activeElement)) { field.current = null; place(); } }, 0); };
-    const onMove = () => { if (field.current) place(); };
-    document.addEventListener("focusin", onFocus);
-    document.addEventListener("focusout", onBlur);
-    document.addEventListener("input", onMove, true);
-    document.addEventListener("selectionchange", onMove);
-    document.addEventListener("keyup", onMove, true);
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
-    const t = setTimeout(place, 50);
-    const ro = new ResizeObserver(place); ro.observe(document.body);
-    return () => {
-      clearTimeout(t); ro.disconnect();
-      document.removeEventListener("focusin", onFocus); document.removeEventListener("focusout", onBlur);
-      document.removeEventListener("input", onMove, true); document.removeEventListener("selectionchange", onMove);
-      document.removeEventListener("keyup", onMove, true);
-      window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true);
-    };
-  }, [place]);
-
-  // While in a text box the field's tip wins (e.g. "use your WhatsApp number"); otherwise whatever Ol just said.
-  const bubble = !spot || asleep ? null : spot.perched ? (spot.tip ?? speech?.text ?? null) : speech?.text ?? null;
-
-  // Tell the form how much room Ol and its tip need under the focused field.
-  useEffect(() => {
-    if (!spot?.perched) return;
-    const root = document.documentElement;
-    const set = () => root.style.setProperty("--ol-row", `${Math.round(Math.max(size * PERCH, bubbleRef.current?.offsetHeight ?? 0) + 14)}px`);
-    set();
-    const el = bubbleRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(set); ro.observe(el);
-    return () => ro.disconnect();
-  }, [spot?.perched, bubble, size]);
-
-  if (!spot) return null;
-  const s = size * spot.scale;
-  const pos: React.CSSProperties = spot.side === "right" ? { top: 2, left: s + GAP } : spot.side === "left" ? { top: 2, right: size + GAP }
-    : spot.side === "above" ? { bottom: size + GAP, right: size - s } : { top: s + GAP, right: size - s };
-  return (
-    <motion.div className="pointer-events-none fixed top-0 left-0 z-[2147483000]" style={{ width: size, height: size }} initial={false}
-      animate={{ x: spot.x, y: spot.y }}
-      transition={reduce ? { duration: 0 } : { type: "spring", stiffness: spot.perched ? 520 : 170, damping: spot.perched ? 34 : 18, mass: 0.6 }}>
-      <motion.div className="pointer-events-auto" animate={{ scale: spot.scale }} initial={false} style={{ transformOrigin: "0 0" }} transition={{ type: "spring", stiffness: 220, damping: 20 }}>
-        <Mascot size={size} />
-      </motion.div>
-      <AnimatePresence mode="wait">
-        {bubble && (
-          <motion.div ref={bubbleRef} key={bubble} role="status" aria-live="polite" initial={{ opacity: 0, y: -4, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }}
-            className={cn("absolute w-max rounded-2xl bg-[#0b1f16] px-3.5 py-2.5 text-[13px] leading-snug font-medium text-white shadow-[0_12px_30px_rgba(0,0,0,0.25)]",
-              spot.side === "right" ? "rounded-tl-sm" : spot.side === "left" ? "rounded-tr-sm" : spot.side === "above" ? "rounded-br-sm" : "rounded-tr-sm")}
-            style={{ ...pos, maxWidth: spot.room }}>
-            {bubble}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
   );
 }
