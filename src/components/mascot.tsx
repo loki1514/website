@@ -10,7 +10,7 @@
 //   Moments:     waking when a page opens, excited on the main button, listening/working while typing,
 //                thinking while sending, confused on a mistake, celebrate after a sign-up, laughing when clicked,
 //                drowsy then sleeping after 30 s with no activity (any movement wakes it).
-//   Places:      bottom-right on every page (with a tip bubble).
+//   Places:      bottom-right on every page (with a tip bubble), except /dashboard (the Partner app there has its own Ol).
 // Only those 16 animations are in ol.avatar.json, so the file stays small.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -153,6 +153,8 @@ export function FloatingMascot() {
     sections.forEach(s => io.observe(s));
     return () => { io.disconnect(); clearTimeout(hide); };
   }, [path]);
+  // the dashboard frames the Partner app, which has its own Ol: one Ol on screen, not two
+  if (path?.startsWith("/dashboard")) return null;
   return (
     <div data-ol-floating className="pointer-events-none fixed right-3 bottom-3 z-[2147483000] isolate flex items-end gap-2 sm:right-5 sm:bottom-5">
       <AnimatePresence mode="wait">
