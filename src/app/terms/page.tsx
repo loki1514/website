@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Service Terms · OneLocal Partner", 
 
 export default function Terms() {
   return (
-    <LegalPage title="Service Terms">
+    <LegalPage title="Service Terms" updated="26 December 2026">
       <p>These terms are between you (the business and the person signing up for it) and {LEGAL.company} (“OneLocal”) for use of the {LEGAL.product} app and related services. By creating an account you agree to them.</p>
 
       <h2>1. Who can use it</h2>
@@ -31,16 +31,20 @@ export default function Terms() {
         <li>Try to access other businesses’ data, break the app’s security or overload it.</li>
       </ul>
 
-      <h2>7. Your data</h2>
+      <h2>7. AI features</h2>
+      <p>The app has features that use artificial intelligence from other companies, such as writing an item description, drafting your shop page, reading a menu or a floor plan, removing a photo’s background and making a picture. What is sent, and to whom, is set out in our <a href="/privacy">Privacy Policy</a>.</p>
+      <p>AI can be wrong. Check anything it writes, reads or makes before you use or publish it: you are responsible for it as for anything else you add. Do not give these features other people’s personal details, or text or pictures you have no right to use.</p>
+
+      <h2>8. Your data</h2>
       <p>How we handle personal information is explained in our <a href="/privacy">Privacy Policy</a>. You can ask to delete your account at any time: see <a href="/delete-account">Delete your account</a>.</p>
 
-      <h2>8. Availability and liability</h2>
+      <h2>9. Availability and liability</h2>
       <p>We work to keep the app running but cannot promise it will always be available or error-free. To the extent the law allows, OneLocal is not liable for indirect or lost-profit losses, and our total liability for a claim is limited to the fees you paid us in the three months before it. Nothing here limits liability that the law does not allow to be limited.</p>
 
-      <h2>9. Ending</h2>
+      <h2>10. Ending</h2>
       <p>You may stop using the app and delete your account at any time. We may end or suspend your access if you breach these terms or the law. Records we must keep by law stay after the account closes.</p>
 
-      <h2>10. Changes, law and contact</h2>
+      <h2>11. Changes, law and contact</h2>
       <p>We may update these terms and will tell you before a material change applies. These terms are governed by the laws of India, and the courts at Latur, Maharashtra have jurisdiction. Questions: <a href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>, {LEGAL.company}, {LEGAL.postalAddress}.</p>
     </LegalPage>
   );
